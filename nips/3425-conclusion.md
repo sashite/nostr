@@ -40,7 +40,7 @@ Conclusion events are **regular events** per NIP-01: immutable once signed and b
 
 ### Signing party
 
-The event MUST be signed by one of the two **players** of the session — the `player`-marked pubkeys of the referenced Game Session (kind `3422` §Players). Either player may conclude, at any moment after t₀, whether or not it is their turn to move. A Conclusion signed by any other pubkey is invalid and MUST be ignored.
+The event MUST be signed by one of the two **players** of the session — the `player`-marked pubkeys of the referenced Game Session (kind `3422` §Players). Either player may conclude, whether or not it is their turn to move, at any moment **from t₀ on**: a Conclusion's canonical timing MUST be at or after t₀ (kind `3422` §Canonical session start) — the session is not playable before t₀, so nothing can be concluded before it (constraint 9). A Conclusion signed by any other pubkey is invalid and MUST be ignored.
 
 ### Attestation by the designated timestamper (attested mode)
 
@@ -72,7 +72,7 @@ Specifically, the natural state consists of the longest consecutive chain of Pli
 
 Every rule-system question the chain raises — which candidate of a slot is legal, what the position is after a Ply, whether it is terminal, how the clocks are charged — and the resolution of the invocation when the chain ends in an ongoing position (who concluded, at what cutoff — the rule system's *post-chain* conventions, such as an agreed draw, an abandonment timeout, or the residual resignation) are answered under the **rule-system document** the session was founded on, named by the Game Session's `rules` tag (kind `3422` §Rules), and under no other. The concluding player has no latitude here: the natural state is a function of the public events, the signer, the cutoff and that document, which any party holding them can recompute — and constraint 8 makes agreement with that computation a condition of the Conclusion's validity.
 
-The chain stops at the first position in the play order for which no Ply satisfying all four conditions exists. Plies timed after the cutoff — canonical timing strictly greater than the cutoff — are excluded from the natural state. They MAY exist on Nostr and MAY become relevant for a later Conclusion with a later cutoff, but they do not contribute to this verdict.
+The cutoff is itself at or after t₀ (constraint 9); at a cutoff equal to t₀ the natural state is the initial position with no Ply. The chain stops at the first position in the play order for which no Ply satisfying all four conditions exists. Plies timed after the cutoff — canonical timing strictly greater than the cutoff — are excluded from the natural state. They MAY exist on Nostr and MAY become relevant for a later Conclusion with a later cutoff, but they do not contribute to this verdict.
 
 #### Implications
 
@@ -181,8 +181,9 @@ A conforming Conclusion event MUST satisfy all of the following:
 6. The event contains exactly two `result` tags. Their second elements are the two different players' pubkeys (as identified in the `p` tags). Their third elements are non-negative integers matching `^(100|[1-9]?[0-9])$`, summing exactly to `100`.
 7. The `content` field is a non-empty string of one to thirty-two lowercase ASCII letters matching `^[a-z]{1,32}$`, with no surrounding whitespace and no additional data; and exactly one `nonce` tag is present, carries its committed difficulty as its third element, and the event id satisfies NIP-13 against that committed difficulty — never against a relay's advertised minimum (an ingestion policy, not conformance).
 8. **Correctness.** The event has canonical timing, and its `result` tags and `content` equal the outcome that the rule-system document named by the Game Session's `rules` tag yields for the natural state of the session at the cutoff (§Natural state of events at the cutoff), with the event's signer as the invoker. A Conclusion stating any other outcome is non-conforming.
+9. **Timing.** The event's canonical timing is greater than or equal to t₀ (kind `3422` §Canonical session start). A Conclusion timed before t₀ is non-conforming, does not terminate the session, and — a canonical timing only ever moving earlier, never later ([Canonical Timing](https://github.com/sashite/nostr/blob/main/nips/canonical-timing.md) §Meta-resolution) — never becomes conforming; it is not pending.
 
-Constraints 1, 6 and 7 are checkable from the event alone. Constraints 2–5 require cross-event validation against the referenced Game Session. Constraint 8 requires the session's Plies, their canonical timings, and the rule-system document: a consumer that does not hold the document can check constraints 1–7 only and MUST treat the Conclusion as **unverified**, never as conforming.
+Constraints 1, 6 and 7 are checkable from the event alone. Constraints 2–5 require cross-event validation against the referenced Game Session. Constraint 9 requires the Conclusion's canonical timing and t₀. Constraint 8 requires the session's Plies, their canonical timings, and the rule-system document: a consumer that does not hold the document can check constraints 1–7 and 9 only and MUST treat the Conclusion as **unverified**, never as conforming.
 
 ### Validation responsibility
 
