@@ -45,7 +45,7 @@ The event is signed by a **rating authority** — a pubkey that computes and cer
 | `e` `duel` | exactly one | event id, optional relay hint, marker `duel` | reference to the duel event (kind and structure defined by the consuming application) |
 | `p` | exactly one | player pubkey | the player whose rating is attested |
 
-The duel referent is application-defined at the primitive level. **In this suite, the `duel` `e` tag references the Game Session (kind `3422`) event id** — the immutable event whose adjudicated outcome the rating consumes; both attestations of a duel (one per player) carry the same reference, which is the deduplication key below.
+The duel referent is application-defined at the primitive level. **In this suite, the `duel` `e` tag references the Game Session (kind `3422`) event id** — the immutable event whose concluded outcome the rating consumes; both attestations of a duel (one per player) carry the same reference, which is the deduplication key below.
 
 #### Rating-pool tags
 
@@ -236,7 +236,7 @@ Two `variant` tags signal the multi-variant nature of the duel. The pool the att
 
 ### Example 4 — Partial-win outcome
 
-Some rule systems award a partial result that is neither a full win nor a draw. (This is a generic capability of the attestation; the reference `sanki` arbiter never emits one — per the reference authority's supporting document, *Rating Specification — Glicko-2*.) Here a hypothetical rule system scores Alice's terminal position (Glicko-2 default state R=1500, RD=350, σ=0.06) as a partial win (`0.75`), against an opponent in the same default state, with τ=0.5. Both players played the same `(game, variant)`, so the rating belongs to that single pool:
+Some rule systems award a partial result that is neither a full win nor a draw. (This is a generic capability of the attestation; the reference `sanki` rule system never yields one — per the reference authority's supporting document, *Rating Specification — Glicko-2*.) Here a hypothetical rule system scores Alice's terminal position (Glicko-2 default state R=1500, RD=350, σ=0.06) as a partial win (`0.75`), against an opponent in the same default state, with τ=0.5. Both players played the same `(game, variant)`, so the rating belongs to that single pool:
 
 ```json
 {

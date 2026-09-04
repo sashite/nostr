@@ -45,6 +45,7 @@ Not part of any session's lifecycle, never attested; canonical timing is the eve
 | Tag | Cardinality | Value | Description |
 |-----|-------------|-------|-------------|
 | `game` | exactly one | identifier matching `^[a-z][a-z0-9]{0,31}$` | the game whose rules the position and the certificate are read in; **determines both encodings** (reference: `sanki`) |
+| `rules` | exactly one | digest + optional retrieval hint | the rule-system document under which the certificate holds (kind `3420` §Match-terms tags) |
 | `objective` | exactly one | `mate`, `draw`, `advantage`, or a game-defined token (§The stipulated objective) | the **stipulation**: the outcome the solver is asked to force |
 | `moves` | exactly one | positive integer, decimal, no leading zero | the stipulation's bound: the exact number of solver moves the exercise is posed in (§The `moves` bound) |
 | `L` | exactly one | a NIP-32 namespace token | the label namespace all `l` tags carry (§Index labels) |
@@ -55,6 +56,8 @@ Not part of any session's lifecycle, never attested; canonical timing is the eve
 | `alt` | 0 or 1 | human-readable string | NIP-31 fallback (e.g. `"A Sanki puzzle: mate in 2."`) |
 
 The `game` tag is the one discriminant a reader needs: a position whose encoding is not named is unreadable (the transport interprets nothing — a suite-wide principle — and `game` is how a consumer knows *what not to interpret*). The encoding itself — FEEN and the `sanki` half-move triple for `sanki`, FEN or SFEN or anything else for another game — is the game's own definition, exactly as on every other kind of the suite.
+
+The `rules` tag, `["rules", "<digest>", "<hint>"]`, names the **rule-system document** the stipulation is read under — the SHA-256 digest of the document, with an optional retrieval hint, exactly as in the session-founding kinds (kind `3420` §Match-terms tags). A certificate is a proof under a rule system: the legal defences it covers, the terminal states it reaches, are those of that document and no other. A validator (kind `3441`) MUST check the certificate under the document named here, and a solver knows, before opening the position, which rules the exercise is posed in. `game` says which encodings to read; `rules` says which rules to apply.
 
 The `nonce` tag follows NIP-13, with the committed difficulty required as its third element: this is an open-authorship kind and inherits the suite's two spam defences, per-event proof of work and consumer author-scoping.
 
@@ -123,7 +126,7 @@ The list says where a composer went looking for a verdict; it never says which v
 
 The OPTIONAL `game_session`-marked `e` tag records where the position came from — a game the composer played or watched — and is absent for a hand-composed position. It is a display reference first: clients offer navigation to the source game. It is nevertheless verifiable in principle — the position occurs in the session's canonically replayed chain or it does not — and a consumer holding an engine MAY check that and treat a reference that fails it as spoofed. Validators are NOT required to verify provenance: it bears on no certificate's soundness, and a Validation attests the proof, never the origin story.
 
-A consumer that makes no use of provenance MUST still accept the tag and validate its **shape** (§Semantic constraints, constraint 7). Ignoring a tag's meaning and rejecting the event that carries it are different things, and the second would decline a conforming Composition for a reason this NIP does not authorize.
+A consumer that makes no use of provenance MUST still accept the tag and validate its **shape** (§Semantic constraints, constraint 8). Ignoring a tag's meaning and rejecting the event that carries it are different things, and the second would decline a conforming Composition for a reason this NIP does not authorize.
 
 ### Content — the position and the certificate
 
@@ -170,12 +173,13 @@ A conforming Composition event MUST satisfy all of the following:
 
 1. The `content` field is a non-empty string. (Whether it parses as the two-member envelope, whether the `position` respects the game's length limit, and whether the `certificate` is well-shaped are **validation** questions — §Content — never conformance conditions: a conforming event can be recognized without a JSON parser, and a well-formed event carrying a broken payload earns an informative verdict rather than silence.)
 2. The `game` tag is present exactly once and matches `^[a-z][a-z0-9]{0,31}$`.
-3. The `objective` tag is present exactly once and matches `^[a-z][a-z0-9]*(\.[a-z][a-z0-9]*)*$`, at most 32 characters. (Whether the objective is forceable, and whether any validator serves it, are validation questions — never conformance conditions.)
-4. The `moves` tag is present exactly once and its value is a positive decimal integer with no leading zero. (Whether the certificate realizes the bound is a validation question — kind `3441` §The depth check — never a conformance condition.)
-5. The `L` tag is present exactly once, carrying a well-formed NIP-32 namespace token; the `l` tag is present exactly three times, each carrying that same namespace as its third element, and the three values are exactly `<game>`, `<game>:<objective>` and `<game>:<objective>:<moves>`, taken from the tags of constraints 2–4. (Checkable from the event alone — the labels are a pure function of the stipulation and the declared namespace. Which namespace a deployment consumes is a filtering convention, never a conformance condition.)
-6. Every `p` tag, if any are present, carries the marker `validator` as its fourth element and a 64-character lowercase hex pubkey as its value, and no pubkey appears in more than one `p` tag. (How many answer, and whether any does, are nobody's conformance conditions.)
-7. The `e` tag, if present, appears at most once, carries the marker `game_session` as its fourth element, and its value is a 64-character lowercase hex event id. (Whether it resolves, and whether the position really occurs in that game, are consumer verification questions — not conformance conditions.)
-8. The `nonce` tag is present exactly once, carries its committed difficulty as its third element, and the event id satisfies NIP-13 against that committed difficulty — never against a relay's advertised minimum (an ingestion policy, not conformance).
+3. The `rules` tag is present exactly once and its second element matches `^[0-9a-f]{64}$`.
+4. The `objective` tag is present exactly once and matches `^[a-z][a-z0-9]*(\.[a-z][a-z0-9]*)*$`, at most 32 characters. (Whether the objective is forceable, and whether any validator serves it, are validation questions — never conformance conditions.)
+5. The `moves` tag is present exactly once and its value is a positive decimal integer with no leading zero. (Whether the certificate realizes the bound is a validation question — kind `3441` §The depth check — never a conformance condition.)
+6. The `L` tag is present exactly once, carrying a well-formed NIP-32 namespace token; the `l` tag is present exactly three times, each carrying that same namespace as its third element, and the three values are exactly `<game>`, `<game>:<objective>` and `<game>:<objective>:<moves>`, taken from the tags of constraints 2, 4 and 5. (Checkable from the event alone — the labels are a pure function of the stipulation and the declared namespace. Which namespace a deployment consumes is a filtering convention, never a conformance condition.)
+7. Every `p` tag, if any are present, carries the marker `validator` as its fourth element and a 64-character lowercase hex pubkey as its value, and no pubkey appears in more than one `p` tag. (How many answer, and whether any does, are nobody's conformance conditions.)
+8. The `e` tag, if present, appears at most once, carries the marker `game_session` as its fourth element, and its value is a 64-character lowercase hex event id. (Whether it resolves, and whether the position really occurs in that game, are consumer verification questions — not conformance conditions.)
+9. The `nonce` tag is present exactly once, carries its committed difficulty as its third element, and the event id satisfies NIP-13 against that committed difficulty — never against a relay's advertised minimum (an ingestion policy, not conformance).
 
 A non-conforming Composition MUST be ignored.
 

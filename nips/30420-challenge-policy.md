@@ -104,9 +104,9 @@ The sender's client (kind `3420` §Client guidelines) MUST apply the same lookup
 
 The policy is deliberately keyed on the game alone, not on (game, variant) pairs:
 
-- The policy answers *who may engage me* — a question about opponents. *What is played* is a question the challenge terms themselves negotiate: each player's variant is carried, or deferred to the acceptance, by the Direct Challenge / Accepted Challenge pair (kinds `3420`/`3421`). The two concerns are kept orthogonal.
+- The policy answers *who may engage me* — a question about opponents. *What is played* is a question the challenge terms themselves negotiate: each player's variant is carried, or deferred to the acceptance, by the Direct Challenge / Game Session pair (kinds `3420`/`3422`). The two concerns are kept orthogonal.
 - Because both `variant` tags of a Direct Challenge are OPTIONAL, any variant-keyed lookup would need auxiliary resolution rules for partially- and fully-deferred challenges — and those rules would have to be bypass-proof (an omitted variant must not evade a stricter per-variant policy). Keying on the game removes the problem at the root: whatever variant tags the challenge carries, the same single policy applies, and omission can bypass nothing.
-- A recipient wanting variant-level granularity (e.g., refusing one variant of a game while accepting another) relies on per-challenge inspection and decline-by-silence, exactly as for any other term the policy does not model (time control, seat assignment, designated arbiter).
+- A recipient wanting variant-level granularity (e.g., refusing one variant of a game while accepting another) relies on per-challenge inspection and decline-by-silence, exactly as for any other term the policy does not model (time control, seat assignment, rule system).
 
 ### Mute-list interaction
 
@@ -130,10 +130,10 @@ The policy is per-game, but ratings live in **pools**, selected by a **pool scop
 - Under a **`pergame`** scope, both players' ratings in `G` are compared directly. The challenge's `variant` tags are irrelevant, and the evaluation is total — consistent with the policy's variant independence.
 - Under a **`pervariant`** scope, the comparison variant is the recipient's variant when the Direct Challenge fixes it, else the challenger's variant when the Direct Challenge fixes it. If the challenge fixes neither variant, no comparison pool is determinable and the challenge SHOULD be treated as not meeting the policy (fail-closed, per the closing paragraph of this section). Senders' clients SHOULD surface this: against a `pervariant` rating source, a fully-open challenge cannot satisfy a `rating`-mode policy.
 
-This suite provides two candidate rating specifications, both of which derive ratings from Adjudication events (kind `3425`) signed by arbiters in a verifier-chosen trusted set:
+This suite provides two candidate rating specifications, both of which derive ratings from Conclusion events (kind `3425`), verified under each session's rule system:
 
-- **Glicko-2** (the reference authority's supporting document: *Rating Specification — Glicko-2*): a confidence-aware system with rating deviation and volatility, supporting per-session continuous-time RD growth. Verifiers MAY recompute derivationally from kind `3425` Adjudications, OR consume signed snapshots published by a rating authority via [kind `3427` — Glicko-2 Rating Attestation](https://github.com/sashite/nostr/blob/main/nips/3427-glicko2-rating-attestation.md).
-- **Elo** (the reference authority's supporting document: *Rating Specification — Elo*): a simpler scalar-only system with no confidence tracking and no time-based decay. Verifiers MAY recompute derivationally from kind `3425` Adjudications, OR consume signed snapshots published by a rating authority via [kind `3426` — Elo Rating Attestation](https://github.com/sashite/nostr/blob/main/nips/3426-elo-rating-attestation.md).
+- **Glicko-2** (the reference authority's supporting document: *Rating Specification — Glicko-2*): a confidence-aware system with rating deviation and volatility, supporting per-session continuous-time RD growth. Verifiers MAY recompute derivationally from kind `3425` Conclusions, OR consume signed snapshots published by a rating authority via [kind `3427` — Glicko-2 Rating Attestation](https://github.com/sashite/nostr/blob/main/nips/3427-glicko2-rating-attestation.md).
+- **Elo** (the reference authority's supporting document: *Rating Specification — Elo*): a simpler scalar-only system with no confidence tracking and no time-based decay. Verifiers MAY recompute derivationally from kind `3425` Conclusions, OR consume signed snapshots published by a rating authority via [kind `3426` — Elo Rating Attestation](https://github.com/sashite/nostr/blob/main/nips/3426-elo-rating-attestation.md).
 
 As a reference example, the reference deployment's rating authority for `sanki` publishes **Elo** snapshots (kind `3426`) and its client displays Elo, chosen for implementation robustness and cross-implementation reproducibility: the update is a closed-form formula with no iterative solver, so independent implementations agree exactly. Glicko-2 remains available as a confidence-aware alternative for verifiers who prefer it. The choice of rating system is verifier-side: the recipient's client decides which specification applies when evaluating the `rating` mode of incoming challenges.
 
@@ -141,11 +141,11 @@ When a client uses signed rating attestations (kind `3426` or `3427`) as the rat
 
 - The latest Attestation from a trusted rating authority for the relevant (player, pool) pair determines the player's current rating. "Latest" is determined by the event's own `created_at` (largest value first), with the smallest event ID as tiebreaker, per the kind's own §Client guidelines (the current-rating lookup across that authority's attestations). This is distinct from the kind's §Race resolution, which canonicalizes multiple attestations *of a single duel* by *smallest* `created_at`: the two rules operate at different scopes (latest-across-duels vs. duplicate-within-a-duel) and MUST NOT be conflated. Kinds `3426` and `3427` are generic, suite-independent NIPs and use self-declared timing; the attestation flow does not apply to them.
 - A player with no Attestation from any trusted rating authority in the relevant pool has no known rating from that source; the verifier MAY fall back to derivational computation (from kind `3425` events) or treat the player as unrated.
-- Different trusted rating authority sets produce different ratings. The client's policy evaluation uses the client's own trusted set. The trusted rating authority set is conceptually independent of the trusted arbiter set used for derivational computation.
+- Different trusted rating authority sets produce different ratings. The client's policy evaluation uses the client's own trusted set. Derivational computation, by contrast, trusts no one: it recomputes each session's verified Conclusion under its rule system.
 
 Additional alternative rating systems (TrueSkill, etc.) MAY be defined in further separate specifications. Any deterministic rating mechanism computable from publicly-signed events is admissible for this NIP's purposes; the recipient's client choice of system determines the policy evaluation.
 
-If the rating of either the sender or the user cannot be determined in the comparison pool (e.g., no determinable pool, insufficient adjudicated history, no signed Attestations from a trusted rating authority), the challenge SHOULD be treated as not meeting the policy (i.e., filtered).
+If the rating of either the sender or the user cannot be determined in the comparison pool (e.g., no determinable pool, insufficient concluded history, no signed Attestations from a trusted rating authority), the challenge SHOULD be treated as not meeting the policy (i.e., filtered).
 
 ### Semantic constraints
 
@@ -332,7 +332,7 @@ Four incoming Direct Challenges in `game="sanki"`, of every variant shape:
 - **Deferred** — challenger plays `chess`, Carol's variant left open for her to choose at acceptance.
 - **Fully open** — neither variant fixed (the challenger delegated their own and left Carol's open).
 
-All four resolve identically: lookup `d == "sanki"` → `following`. Each is surfaced only if Carol follows the sender. The variant tags never affect which policy applies — there is no per-variant key to bypass, and Carol retains full control of the variants she plays through her Accepted Challenge (kind `3421`). A challenge in any *other* game falls back to the wildcard `everyone`.
+All four resolve identically: lookup `d == "sanki"` → `following`. Each is surfaced only if Carol follows the sender. The variant tags never affect which policy applies — there is no per-variant key to bypass, and Carol retains full control of the variants she plays through the Game Session she publishes to accept (kind `3422`). A challenge in any *other* game falls back to the wildcard `everyone`.
 
 ## Client guidelines
 
@@ -377,7 +377,7 @@ Clients MAY:
 - Kind `3420` — Direct Challenge
 - Kind `3418` — Open Challenge (matchmaking pool entry whose `filter` tag reuses this NIP's mode vocabulary)
 - Kind `3419` — Pairing (the matchmaker enforces both Open Challenges' filters)
-- Kind `3425` — Adjudication
+- Kind `3425` — Conclusion
 - [Kind `3426` — Elo Rating Attestation](https://github.com/sashite/nostr/blob/main/nips/3426-elo-rating-attestation.md) — generic signed-snapshot publication format for Elo ratings
 - [Kind `3427` — Glicko-2 Rating Attestation](https://github.com/sashite/nostr/blob/main/nips/3427-glicko2-rating-attestation.md) — generic signed-snapshot publication format for Glicko-2 ratings
 - Rating Specification — Glicko-2 — derivational procedure for Glicko-2 ratings

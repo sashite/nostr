@@ -10,7 +10,7 @@ This NIP defines a Nostr event kind for publicly entering a matchmaking pool for
 
 ## Abstract
 
-Defines `kind: 3418`, a regular event by which a player enters a matchmaking pool. Unlike the Direct Challenge (kind `3420`), which names a specific opponent, the Open Challenge is **undirected**: it carries the proposed session terms and authorizes a specific matchmaker and arbiter (and, optionally, a timestamper), but leaves the opponent unspecified. A designated matchmaker pairs two compatible Open Challenges by publishing a Pairing (kind `3419`), which declares the session.
+Defines `kind: 3418`, a regular event by which a player enters a matchmaking pool. Unlike the Direct Challenge (kind `3420`), which names a specific opponent, the Open Challenge is **undirected**: it carries the proposed session terms and authorizes a specific matchmaker (and, optionally, a timestamper), but leaves the opponent unspecified. A designated matchmaker pairs two compatible Open Challenges by publishing a Pairing (kind `3419`), which declares the session.
 
 Because the opponent is unknown at publication time, an Open Challenge expresses its per-player preferences (variants) by **role** (`self`/`opponent`) rather than by pubkey. The signer's consent to the eventual pairing is pre-committed here: a Pairing is binding only if it respects the terms that every referenced Open Challenge declared (see kind `3419` §Consent constraints).
 
@@ -18,9 +18,9 @@ Because the opponent is unknown at publication time, an Open Challenge expresses
 
 Initiating a session via Direct Challenge (kind `3420`) requires the challenger to know who they want to play. Matchmaking serves the complementary need: "pair me with any available player who matches my terms." A player enters a pool by publishing a signed, standing authorization — the Open Challenge — and a designated matchmaker pairs two compatible authorizations.
 
-The pool is **symmetric**: both players publish an Open Challenge, and the matchmaker pairs them. Neither is "the inviter." The signer pre-authorizes the third parties (matchmaker, arbiter, and optionally a timestamper) and the session terms, so the matchmaker can consummate the pairing **without a separate acceptance signature** from either player — while remaining structurally unable to bind a player to terms they did not authorize. This bounds the matchmaker's power: it chooses *who* to pair, *when*, and which concrete values to select *within each Open Challenge's authorization*, but it cannot impose an unauthorized arbiter, timestamper, opponent, variant, or time control. See kind `3419` §Consent constraints and §Security considerations below.
+The pool is **symmetric**: both players publish an Open Challenge, and the matchmaker pairs them. Neither is "the inviter." The signer pre-authorizes the third parties (matchmaker, and optionally a timestamper) and the session terms, so the matchmaker can consummate the pairing **without a separate acceptance signature** from either player — while remaining structurally unable to bind a player to terms they did not authorize. This bounds the matchmaker's power: it chooses *who* to pair, *when*, and which concrete values to select *within each Open Challenge's authorization*, but it cannot impose an unauthorized timestamper, opponent, variant, time control, or rule system. See kind `3419` §Consent constraints and §Security considerations below.
 
-This NIP carries only the structural and lifecycle aspects of pool entry. Game-specific semantics — what a variant identifier means, how time accounting elapses — are determined by the designated arbiter's rule system.
+This NIP carries only the structural and lifecycle aspects of pool entry. Game-specific semantics — what a variant identifier means, how time accounting elapses — are determined by the rule-system document the challenge names (the `rules` term); the suite designates no arbiter, every rule question being a function of the session's public events and of that document (kind `3420` §Motivation).
 
 ### Role-based ownership
 
@@ -36,16 +36,15 @@ Open Challenge events are **regular events** per NIP-01: immutable once signed a
 
 ### Authorized third parties
 
-This NIP requires two designated third parties — a matchmaker and an arbiter, each carried by a dedicated `p` tag marker, each a specific pubkey — plus exactly one **timing designation** selecting the session's timing mode per the [Canonical Timing](https://github.com/sashite/nostr/blob/main/nips/canonical-timing.md) NIP §Timing modes and mode selection:
+This NIP requires one designated third party — a matchmaker, carried by a dedicated `p` tag marker, a specific pubkey — plus exactly one **timing designation** selecting the session's timing mode per the [Canonical Timing](https://github.com/sashite/nostr/blob/main/nips/canonical-timing.md) NIP §Timing modes and mode selection:
 
 - **Matchmaker** (marker `matchmaker`): the party authorized to pair this Open Challenge with another by publishing a Pairing (kind `3419`). REQUIRED.
-- **Arbiter** (marker `arbiter`): the party who ratifies the resulting session (Game Session, kind `3422`) and rules on its outcome (Adjudication, kind `3425`). REQUIRED.
 - **Timestamper** (marker `timestamper`): the party who provides signed receipt timing by publishing Event Timestamp Attestations (kind `3410`). Present ⇒ the session is in **attested mode**.
 - **Timing relay(s)** (`timing_relay` tags): the relay(s) whose acceptance establishes canonical timing in **self-timed mode** (the default), each conforming to the [Self-Timed Timing Relay](https://github.com/sashite/nostr/blob/main/nips/self-timed-timing-relay.md) profile. Present ⇒ self-timed mode.
 
 A conforming Open Challenge carries exactly one of the two designations — a timestamper (attested) or one or more timing relays (self-timed) — never both, never neither.
 
-A Pairing is authoritative only if its signer is the matchmaker designated here, its arbiter is the arbiter designated here, and its **timing designation matches the one made here** — the same timestamper in attested mode, the same `timing_relay` set in self-timed mode — and the same holds for the other Open Challenge it pairs: two Open Challenges are pairable only if their timing designations are identical (kind `3419` §Consent constraints). The designated pubkeys MAY coincide (one operator cumulating roles); combined-role configurations concentrate trust and weaken structural defenses (§Security considerations).
+A Pairing is authoritative only if its signer is the matchmaker designated here and its **timing designation matches the one made here** — the same timestamper in attested mode, the same `timing_relay` set in self-timed mode — and the same holds for the other Open Challenge it pairs: two Open Challenges are pairable only if their timing designations are identical (kind `3419` §Consent constraints). The designated pubkeys MAY coincide (one operator cumulating roles); combined-role configurations concentrate trust and weaken structural defenses (§Security considerations).
 
 The Open Challenge itself (kind `3418`) is never timed: like the Direct Challenge (kind `3420`), it is a founding event that *designates* the session's timing parties (timestamper, or timing relays). The Pairing (kind `3419`) is the timed event of this founding path.
 
@@ -55,11 +54,10 @@ The Open Challenge itself (kind `3418`) is never timed: like the Direct Challeng
 
 | Tag | Cardinality | Value | Description |
 |-----|-------------|-------|-------------|
-| `p` | two or three | pubkey, optional relay hint, role marker | exactly one `matchmaker`; exactly one `arbiter`; and, in **attested mode**, exactly one `timestamper` |
+| `p` | one or two | pubkey, optional relay hint, role marker | exactly one `matchmaker`; and, in **attested mode**, exactly one `timestamper` |
 | `timing_relay` | zero or more | relay URL (`wss://…`) | in **self-timed mode** (the default), one or more designated timing relays; absent in attested mode |
 
 - `["p", "<matchmaker_pubkey>", "<relay_hint>", "matchmaker"]` — REQUIRED.
-- `["p", "<arbiter_pubkey>", "<relay_hint>", "arbiter"]` — REQUIRED.
 - `["p", "<timestamper_pubkey>", "<relay_hint>", "timestamper"]` — present puts the session in attested mode.
 - `["timing_relay", "<wss://relay.example.com>"]` — one or more present puts the session in self-timed mode (the default); each designated relay must individually deserve the parties' trust ([Canonical Timing](https://github.com/sashite/nostr/blob/main/nips/canonical-timing.md) §Security).
 
@@ -67,8 +65,8 @@ The relay hint (third element) is OPTIONAL but SHOULD be present; when omitted, 
 
 Constraints on the pubkeys:
 
-- Each of the `matchmaker`, `arbiter`, and (when present) `timestamper` pubkeys MUST be distinct from the event's `pubkey` (the signer entering the pool).
-- The three pubkeys MAY coincide with one another.
+- Each of the `matchmaker` and (when present) `timestamper` pubkeys MUST be distinct from the event's `pubkey` (the signer entering the pool).
+- The two pubkeys MAY coincide with one another.
 
 The signer (the player entering the pool) is identified by the event's `pubkey`, not by a `p` tag, consistent with the suite convention that participant identity is determined by signature.
 
@@ -80,6 +78,7 @@ The signer (the player entering the pool) is identified by the event's `pubkey`,
 | `variant` | zero to two | role-selector + variant identifier | per-role variant preference |
 | `time_control` | one or more | duration + optional increment + optional plies | the session's time-control configuration |
 | `filter` | zero or one | mode + optional max_delta | eligibility filter for the sought opponent |
+| `rules` | exactly one | digest + optional retrieval hint | the rule-system document the sought session is played under |
 
 The `game` identifier MUST match `^[a-z][a-z0-9]{0,31}$`, structured `["game", "<game_id>"]`.
 
@@ -97,9 +96,11 @@ At most one `variant` tag per role (so at most one `self` and at most one `oppon
 | absent | present | "I play whatever; I want to face an `<opponent>` player" |
 | present | present | both variants fixed (same-variant if equal, multi-variant if different) |
 
-An unspecified role delegates that variant choice to the matchmaker, bounded only by the variants the arbiter's rule system supports (a set this NIP does not know — see §Validation responsibility). A specified role binds the corresponding variant in any conforming Pairing (kind `3419` §Consent constraints).
+An unspecified role delegates that variant choice to the matchmaker, bounded only by the variants the rule-system document named by `rules` defines (a set this NIP does not know — see §Validation responsibility). A specified role binds the corresponding variant in any conforming Pairing (kind `3419` §Consent constraints).
 
 The **time_control** tag follows the format and multi-period semantics of the Direct Challenge (kind `3420` §Match-terms tags): `["time_control", "<duration>", "<increment>", "<plies>"]`, with trailing optional fields omittable and multiple tags expressing sequential periods of one time-control configuration. This NIP carries a single time-control configuration; a player who wishes to enter pools at several different time controls publishes several Open Challenges. Two Open Challenges are pairable only if their time-control configurations are **identical** (kind `3419` §Consent constraints).
+
+The **rules** tag follows the format and semantics of the Direct Challenge (kind `3420` §Match-terms tags): `["rules", "<digest>", "<hint>"]`, the SHA-256 digest of the rule-system document the signer commits to, with an optional retrieval hint. It is a **matching term**: the matchmaker MAY pair two Open Challenges only if their `rules` digests are identical (kind `3419` §Consent constraints) — two players who did not commit to the same rules are not seeking the same game, whatever their `game` and `variant` say.
 
 The optional **filter** tag declares which opponents the signer will accept, reusing the mode vocabulary of the Challenge Policy (kind `30420`):
 
@@ -111,7 +112,7 @@ Pinning the rating source makes the `rating` filter's satisfaction **objective a
 
 A conforming Pairing requires **each** player to satisfy the **other's** filter (kind `3419` §Consent constraints). The `nobody` mode of kind `30420` has no meaning here and MUST NOT be used; a player who wishes to receive no pairings simply publishes no Open Challenge.
 
-No `seat` tag is carried. Seat assignment for a matchmade session is performed by the arbiter when it publishes the Game Session (kind `3422`), giving every pool pairing a fair, arbiter-assigned seat. See kind `3419` §From Pairing to Game Session.
+No `seat` tag is carried. Seat assignment for a matchmade session is drawn by the matchmaker in the Pairing (kind `3419` §Match-terms tags) and mirrored by the Game Session (kind `3422`), giving every pool pairing a fair, matchmaker-drawn seat. See kind `3419` §From Pairing to Game Session.
 
 #### Lifecycle tags
 
@@ -126,13 +127,13 @@ The `nonce` tag follows NIP-13.
 
 ### Content
 
-The `content` field MUST be the empty string (`""`). An Open Challenge carries no narrative payload: it is addressed to no specific person and its semantics are fully expressed by its tags. Forcing the empty string removes any ambiguous side channel, consistent with the Adjudication Request (kind `3424`) and Challenge Policy (kind `30420`).
+The `content` field MUST be the empty string (`""`). An Open Challenge carries no narrative payload: it is addressed to no specific person and its semantics are fully expressed by its tags. Forcing the empty string removes any ambiguous side channel, consistent with the Pairing (kind `3419`) and Challenge Policy (kind `30420`).
 
 ### Semantic constraints
 
 A conforming Open Challenge event MUST satisfy all of the following:
 
-1. The event contains exactly one `matchmaker`-marked `p` tag, exactly one `arbiter`-marked `p` tag, and **exactly one timing designation**: either exactly one `timestamper`-marked `p` tag and no `timing_relay` tag (attested mode), or no `timestamper` and one or more `timing_relay` tags each carrying a `wss://` URL (self-timed mode, the default) — per the [Canonical Timing](https://github.com/sashite/nostr/blob/main/nips/canonical-timing.md) NIP §Timing modes and mode selection. Each designated pubkey is distinct from the event's `pubkey` (the signer).
+1. The event contains exactly one `matchmaker`-marked `p` tag and **exactly one timing designation**: either exactly one `timestamper`-marked `p` tag and no `timing_relay` tag (attested mode), or no `timestamper` and one or more `timing_relay` tags each carrying a `wss://` URL (self-timed mode, the default) — per the [Canonical Timing](https://github.com/sashite/nostr/blob/main/nips/canonical-timing.md) NIP §Timing modes and mode selection. Each designated pubkey is distinct from the event's `pubkey` (the signer).
 2. Exactly one `game` tag is present, with a valid game identifier matching `^[a-z][a-z0-9]{0,31}$`.
 3. Zero, one, or two `variant` tags are present. Each tag's second element is `self` or `opponent`; at most one tag per role; each tag's third element is a valid variant identifier matching `^[a-z][a-z0-9]{0,31}$`.
 4. At least one `time_control` tag is present, each with a valid format (per kind `3420` §Match-terms tags).
@@ -140,14 +141,15 @@ A conforming Open Challenge event MUST satisfy all of the following:
 6. Exactly one `accept_until` tag is present, with a value strictly greater than `created_at`.
 7. Exactly one `nonce` tag is present, carries its committed difficulty as its third element, and the event id satisfies NIP-13 against that committed difficulty — never against a relay's advertised minimum (an ingestion policy, not conformance).
 8. The `content` field is the empty string (`""`).
+9. Exactly one `rules` tag is present, whose second element matches `^[0-9a-f]{64}$` (kind `3420` §Match-terms tags).
 
-Constraints 1–8 are all checkable from the event alone.
+Constraints 1–9 are all checkable from the event alone.
 
 ### Validation responsibility
 
 Validation of an Open Challenge against the semantic constraints (§Semantic constraints) is the responsibility of the **client**, the **relay**, and the **matchmaker**. A relay additionally enforces its advertised NIP-13 minimum difficulty at ingestion — a relay policy, distinct from conformance.
 
-Whether a declared `variant` (for either role) is one the designated arbiter actually supports for the `game` is NOT validated by this NIP — the protocol does not know any game's variant vocabulary (rule-system agnosticism). A pairing whose terms the arbiter cannot honor fails at the ratification step (the arbiter declines to publish a Game Session); see kind `3422` §Handling a silent arbiter. Clients SHOULD pre-validate terms against the arbiter's published capabilities when known.
+Whether a declared `variant` (for either role) is one the rule-system document actually defines for the `game` is NOT validated by this NIP — the protocol does not know any game's variant vocabulary (rule-system agnosticism). A player's client MUST NOT enter a pool under a rule-system document it cannot retrieve and execute (kind `3420` §Validation responsibility): on this path there is no later acceptance step at which to decline, the Pairing binding both players to found the session.
 
 Separately, a **deployment MAY gate the *eligibility* to set certain optional terms** behind its own policy (independent of format validity, which stays as above). Such gates are deployment policy layered on top of this generic NIP, not part of it.
 
@@ -157,7 +159,7 @@ The examples below use placeholder pubkeys, relay URLs, and timestamps for illus
 
 ### Example 1 — Same-variant pool entry
 
-Alice enters the `sanki` ōgi pool at 5+3, against anyone, designating one platform operator as both matchmaker and arbiter, and one timing relay (self-timed mode, the default):
+Alice enters the `sanki` ōgi pool at 5+3, against anyone, designating one platform operator as matchmaker, and one timing relay (self-timed mode, the default):
 
 ```json
 {
@@ -166,9 +168,9 @@ Alice enters the `sanki` ōgi pool at 5+3, against anyone, designating one platf
  "created_at": 1700000000,
  "tags": [
  ["p", "<operator_pubkey>", "wss://relay.example.com", "matchmaker"],
- ["p", "<operator_pubkey>", "wss://relay.example.com", "arbiter"],
  ["timing_relay", "wss://relay.example.com"],
  ["game", "sanki"],
+ ["rules", "3f6d1a0c9e4b2a7d5c8e1f0a9b3c7d2e4f6a8b0c1d3e5f7a9b2c4d6e8f0a1b3c", "https://blobs.example.com"],
  ["variant", "self", "ogi"],
  ["variant", "opponent", "ogi"],
  ["time_control", "300", "3"],
@@ -194,9 +196,9 @@ Bob plays ōgi but does not care what his opponent plays, and only wants opponen
  "created_at": 1700000000,
  "tags": [
  ["p", "<matchmaker_pubkey>", "wss://relay.example.com", "matchmaker"],
- ["p", "<arbiter_pubkey>", "wss://relay.example.com", "arbiter"],
  ["timing_relay", "wss://relay.example.com"],
  ["game", "sanki"],
+ ["rules", "3f6d1a0c9e4b2a7d5c8e1f0a9b3c7d2e4f6a8b0c1d3e5f7a9b2c4d6e8f0a1b3c", "https://blobs.example.com"],
  ["variant", "self", "ogi"],
  ["time_control", "300", "3"],
  ["filter", "rating", "200", "<rating_authority_pubkey>", "3426", "pergame"],
@@ -222,9 +224,9 @@ Carol will play anything against anyone at 3+2:
  "created_at": 1700000000,
  "tags": [
  ["p", "<matchmaker_pubkey>", "wss://relay.example.com", "matchmaker"],
- ["p", "<arbiter_pubkey>", "wss://relay.example.com", "arbiter"],
  ["timing_relay", "wss://relay.example.com"],
  ["game", "sanki"],
+ ["rules", "3f6d1a0c9e4b2a7d5c8e1f0a9b3c7d2e4f6a8b0c1d3e5f7a9b2c4d6e8f0a1b3c", "https://blobs.example.com"],
  ["time_control", "180", "2"],
  ["accept_until", "1700000120"],
  ["nonce", "84217", "16"]
@@ -235,7 +237,7 @@ Carol will play anything against anyone at 3+2:
 }
 ```
 
-No `variant` tag: the matchmaker chooses both players' variants (within what the opponent's Open Challenge allows and what the arbiter supports).
+No `variant` tag: the matchmaker chooses both players' variants (within what the opponent's Open Challenge allows and what the rule-system document defines).
 
 ## Client guidelines
 
@@ -243,8 +245,8 @@ Clients implementing `kind: 3418` SHOULD:
 
 1. Let the user enter a pool by publishing an Open Challenge for the chosen (game, variant preferences, time control), with a short `accept_until`, and re-publish (heartbeat) while the user waits.
 2. Stop re-publishing — and rely on `accept_until` expiry, optionally a NIP-09 deletion request — when the user leaves the pool. There is no dedicated withdrawal event; an unmatched Open Challenge simply expires.
-3. Surface the designated matchmaker, arbiter, and (when designated) timestamper to the user; the user SHOULD assess whether they trust these parties before entering the pool (§Security considerations).
-4. When a Pairing (kind `3419`) referencing the user's Open Challenge becomes canonical (per [Canonical Timing](https://github.com/sashite/nostr/blob/main/nips/canonical-timing.md) §Meta-resolution), transition the UI to "matched; awaiting arbiter" and then follow the Game Session (kind `3422`).
+3. Surface the designated matchmaker and (when designated) timestamper, and the rule system, to the user; the user SHOULD assess whether they trust these parties before entering the pool (§Security considerations).
+4. When a Pairing (kind `3419`) referencing the user's Open Challenge becomes canonical (per [Canonical Timing](https://github.com/sashite/nostr/blob/main/nips/canonical-timing.md) §Meta-resolution), found the session by publishing the Game Session (kind `3422`) unless a canonical one is already observed, and then follow it (kind `3419` §From Pairing to Game Session).
 5. Respect the user's NIP-51 mute list: do not surface or auto-claim a pairing whose counterparty is muted (matchmakers SHOULD likewise honor this where known).
 
 Matchmaker implementations SHOULD:
@@ -257,10 +259,10 @@ Matchmaker implementations SHOULD:
 
 - **Signatures**: Open Challenge events are signed by the player entering the pool. Consumers MUST verify signatures per NIP-01.
 - **Proof of work**: the `nonce` tag (NIP-13) limits pool spam. Relays SHOULD enforce a minimum difficulty.
-- **Trust model**: designating a matchmaker and arbiter (and optionally a timestamper) implies trust that they will pair fairly, rule honestly, time honestly, and stay responsive. The matchmaker's power is bounded by the consent constraints of kind `3419`: it cannot bind terms the signer did not authorize. The fuller analysis — the matchmaker's bounded discretion, its liveness latitude (whether and when to pair), and the concentration risk when designated roles coincide — belongs to the consuming application's documentation; this suite's application layer maintains one.
+- **Trust model**: designating a matchmaker (and optionally a timestamper) implies trust that they will pair fairly, draw the seats fairly, time honestly, and stay responsive; nothing on the rules axis is trusted, verdicts being recomputable under `rules`. The matchmaker's power is bounded by the consent constraints of kind `3419`: it cannot bind terms the signer did not authorize. The fuller analysis — the matchmaker's bounded discretion, its liveness latitude (whether and when to pair), and the concentration risk when designated roles coincide — belongs to the consuming application's documentation; this suite's application layer maintains one.
 - **Mute lists**: NIP-51 mute lists complement the `filter` tag; the `filter` constrains by population (following / rating), the mute list excludes specific pubkeys.
 - **Privacy**: an Open Challenge publicly reveals the signer's pubkey, the pool they are seeking, and their activity timing — irreducible for a public pool. A client SHOULD make the disclosure explicit before the first publication; the full enumeration of direct and inferable disclosures belongs to the consuming application's documentation.
-- **Founding scope**: this NIP defines pool entry only. The pairing, ratification, ply exchange, and adjudication are defined by other NIPs in the suite (Pairing, Game Session, Ply, Adjudication).
+- **Founding scope**: this NIP defines pool entry only. The pairing, founding, ply exchange, and conclusion are defined by other NIPs in the suite (Pairing, Game Session, Ply, Conclusion).
 
 ## References
 
@@ -271,7 +273,7 @@ Matchmaker implementations SHOULD:
 - Kind `3419` — Pairing (the matchmaker event that pairs two Open Challenges)
 - [Kind `3426` — Elo Rating Attestation](https://github.com/sashite/nostr/blob/main/nips/3426-elo-rating-attestation.md) / [Kind `3427` — Glicko-2 Rating Attestation](https://github.com/sashite/nostr/blob/main/nips/3427-glicko2-rating-attestation.md) — the pinnable rating sources for the `rating` filter mode
 - Kind `3420` — Direct Challenge (the directed founding alternative)
-- Kind `3422` — Game Session (ratifies the pairing; assigns the seat)
+- Kind `3422` — Game Session (founds the session on the Pairing; signed by either player)
 - [Event Timestamp Attestation](https://github.com/sashite/nostr/blob/main/nips/event-timestamp-attestation.md) — primitive for the Pairing's authoritative timing (attested mode)
 - [Self-Timed Timing Relay](https://github.com/sashite/nostr/blob/main/nips/self-timed-timing-relay.md) — the relay profile behind the `timing_relay` designation
 - [Canonical Timing](https://github.com/sashite/nostr/blob/main/nips/canonical-timing.md) — timing modes, mode selection, canonical timing, meta-resolution

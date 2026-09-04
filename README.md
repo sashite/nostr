@@ -15,13 +15,15 @@ deployment-neutral markdown document per NIP, under [`nips/`](nips/).
 Rendered pages: **<https://sashite.dev/nostr/>** · Reference deployment:
 [Sanki](https://sanki.app/) by [Sashité](https://sashite.com/), with
 open-source reference implementations of every role the protocol names
-(client, arbiter, matchmaker, rater and timestamper bots, timing-relay
-policy).
+(client, matchmaker, rater and timestamper bots, timing-relay policy).
+The suite designates **no arbiter**: every session names its rule system by
+digest, the players themselves found and conclude the session, and every
+verdict is verified under that rule system rather than believed.
 
 ## Suite kinds
 
 The session lifecycle for chess-family games — challenges and matchmaking,
-sessions, plies, adjudication, rematches, challenge policies, moods, and
+sessions, plies, conclusions, rematches, challenge policies, moods, and
 composed puzzles.
 
 | Kind | NIP |
@@ -29,16 +31,23 @@ composed puzzles.
 | `3418` | [Open Challenge](nips/3418-open-challenge.md) |
 | `3419` | [Pairing](nips/3419-pairing.md) |
 | `3420` | [Direct Challenge](nips/3420-direct-challenge.md) |
-| `3421` | [Accepted Challenge](nips/3421-accepted-challenge.md) |
 | `3422` | [Game Session](nips/3422-game-session.md) |
 | `3423` | [Ply](nips/3423-ply.md) |
-| `3424` | [Adjudication Request](nips/3424-adjudication-request.md) |
-| `3425` | [Adjudication](nips/3425-adjudication.md) |
-| `3430` | [Rematch Offer](nips/3430-rematch-offer.md) |
+| `3425` | [Conclusion](nips/3425-conclusion.md) |
 | `3440` | [Composition](nips/3440-composition.md) |
 | `3441` | [Validation](nips/3441-validation.md) |
 | `30420` | [Challenge Policy](nips/30420-challenge-policy.md) |
 | `30422` | [Mood](nips/30422-mood.md) |
+
+## Retired kinds
+
+Kept as published for the record; not normative, never reused.
+
+| Kind | NIP | Replaced by |
+|------|-----|-------------|
+| `3421` | [Accepted Challenge](nips/3421-accepted-challenge.md) | the Game Session (`3422`), which the challenged player publishes to accept |
+| `3424` | [Adjudication Request](nips/3424-adjudication-request.md) | the Conclusion (`3425`), whose own timing is the cutoff |
+| `3430` | [Rematch Offer](nips/3430-rematch-offer.md) | a Direct Challenge (`3420`) carrying `rematch_of` / `concluded_by` |
 
 ## Generic NIPs
 

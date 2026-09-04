@@ -14,7 +14,7 @@ An event's `created_at` is set by its author, who may have an incentive to misre
 
 ## Timing modes and mode selection
 
-A **founding event** (a kind that opens a timed context — in the game suite: kinds `3418`, `3420`, `3430`) selects the timing mode for its whole context by carrying **exactly one** of the following two designations:
+A **founding event** (a kind that opens a timed context — in the game suite: kinds `3418`, `3420`) selects the timing mode for its whole context by carrying **exactly one** of the following two designations:
 
 - **Attested mode** — a `p` tag with the marker `timestamper` (fourth element), designating the pubkey whose kind-`3410` attestations are authoritative for the context.
 - **Self-timed mode** — one or more `timing_relay` tags, each designating a relay that enforces the [Self-Timed Timing Relay](https://github.com/sashite/nostr/blob/main/nips/self-timed-timing-relay.md) profile:
@@ -23,7 +23,7 @@ A **founding event** (a kind that opens a timed context — in the game suite: k
 ["timing_relay", "<wss://relay.example.com>"]
 ```
 
-A founding event carrying **neither** designation, or **both**, is non-conforming. Events that respond to or ratify a founding event (in the game suite: kinds `3419`, `3421`, `3422`) mirror the founding designations verbatim, so that every consumer can determine the mode — and the parties to trust — from any one of them.
+A founding event carrying **neither** designation, or **both**, is non-conforming. Events that respond to or found on a founding event (in the game suite: kinds `3419`, `3422`) mirror the founding designations verbatim, so that every consumer can determine the mode — and the parties to trust — from any one of them.
 
 Designating several timing relays widens availability, not safety: canonical timing is established by acceptance at **any one** designated relay, so every designated relay must individually deserve the consumers' trust (see §Security).
 
@@ -41,13 +41,13 @@ An event that has **no canonical timing** is **pending**. A pending event is not
 
 - it cannot win a slot (§Meta-resolution) or a conflict;
 - no deadline (`accept_until` or other) can be evaluated against it, in either direction;
-- a timed context cannot be terminated, adjudicated, or rated on the strength of pending events.
+- a timed context cannot be terminated, concluded, or rated on the strength of pending events.
 
 Pending is observer-relative by construction — a consumer who cannot reach the designated relay establishes nothing — and this NIP makes that relativity explicit and bounded: it never yields two *different* timings for one event, only "this timing" or "not established". A pending event may leave the state at any moment (the attestation arrives; the designated relay becomes reachable); it never changes timing by doing so.
 
 ## Meta-resolution: competing events for one slot
 
-Where a consuming kind defines a **slot** — a position that exactly one event may canonically occupy (one Game Session per founding, one Adjudication per session, one verdict per validator and subject) — and several conforming candidates compete, the canonical occupant is:
+Where a consuming kind defines a **slot** — a position that exactly one event may canonically occupy (one Game Session per founding, one Conclusion per session, one verdict per validator and subject) — and several conforming candidates compete, the canonical occupant is:
 
 > the candidate with the **smallest canonical timing**, tie-broken by the **smallest event id** (lexicographic, lowercase hex),
 
@@ -76,5 +76,5 @@ Consequences: with no `start_at`, t₀ is simply the context's canonical timing;
 * [NIP-10](https://github.com/nostr-protocol/nips/blob/master/10.md) — marker convention for `p`/`e` tags
 * [Event Timestamp Attestation](https://github.com/sashite/nostr/blob/main/nips/event-timestamp-attestation.md) — kind `3410`, the attested-mode primitive
 * [Self-Timed Timing Relay](https://github.com/sashite/nostr/blob/main/nips/self-timed-timing-relay.md) — the self-timed-mode relay profile
-* Kinds `3418`–`3425`, `3430` — the game-session suite consuming this NIP
+* Kinds `3418`–`3420`, `3422`, `3423`, `3425` — the game-session suite consuming this NIP
 * Kind `3441` — Validation (undesignated self-timed consumer)

@@ -19,10 +19,12 @@
       "nip": "nips/3418-open-challenge.md",
       "p_markers": {
         "matchmaker": "exactly one",
-        "arbiter": "exactly one",
         "timestamper": "at most one"
       },
-      "e_markers": {}
+      "e_markers": {},
+      "term_tags": {
+        "rules": "exactly one"
+      }
     },
     "3419": {
       "name": "Pairing",
@@ -31,11 +33,15 @@
       "nip": "nips/3419-pairing.md",
       "p_markers": {
         "player": "exactly two",
-        "arbiter": "exactly one",
         "timestamper": "at most one"
       },
       "e_markers": {
         "open_challenge": "exactly two"
+      },
+      "term_tags": {
+        "rules": "exactly one",
+        "seat": "exactly two",
+        "found_until": "exactly one"
       }
     },
     "3420": {
@@ -45,24 +51,25 @@
       "nip": "nips/3420-direct-challenge.md",
       "p_markers": {
         "opponent": "exactly one",
-        "arbiter": "exactly one",
         "timestamper": "at most one"
       },
-      "e_markers": {}
+      "e_markers": {
+        "rematch_of": "zero or one",
+        "concluded_by": "zero or one"
+      },
+      "term_tags": {
+        "rules": "exactly one"
+      }
     },
     "3421": {
       "name": "Accepted Challenge",
       "class": "regular",
-      "family": "suite",
+      "family": "retired",
+      "retired": "2026-09-04",
+      "replaced_by": "3422",
       "nip": "nips/3421-accepted-challenge.md",
-      "p_markers": {
-        "opponent": "exactly one",
-        "arbiter": "exactly one",
-        "timestamper": "at most one"
-      },
-      "e_markers": {
-        "direct_challenge": "exactly one"
-      }
+      "p_markers": {},
+      "e_markers": {}
     },
     "3422": {
       "name": "Game Session",
@@ -76,14 +83,14 @@
       "e_markers": {},
       "founding": {
         "directed": {
-          "accepted_challenge": "exactly one"
+          "direct_challenge": "exactly one"
         },
         "matchmade": {
           "pairing": "exactly one"
-        },
-        "rematch": {
-          "rematch_offer": "exactly two"
         }
+      },
+      "term_tags": {
+        "rules": "exactly one"
       }
     },
     "3423": {
@@ -101,26 +108,23 @@
     "3424": {
       "name": "Adjudication Request",
       "class": "regular",
-      "family": "suite",
+      "family": "retired",
+      "retired": "2026-09-04",
+      "replaced_by": "3425",
       "nip": "nips/3424-adjudication-request.md",
-      "p_markers": {
-        "arbiter": "exactly one"
-      },
-      "e_markers": {
-        "game_session": "exactly one"
-      }
+      "p_markers": {},
+      "e_markers": {}
     },
     "3425": {
-      "name": "Adjudication",
+      "name": "Conclusion",
       "class": "regular",
       "family": "suite",
-      "nip": "nips/3425-adjudication.md",
+      "nip": "nips/3425-conclusion.md",
       "p_markers": {
         "player": "exactly two"
       },
       "e_markers": {
-        "game_session": "exactly one",
-        "triggered_by": "exactly one"
+        "game_session": "exactly one"
       }
     },
     "3426": {
@@ -146,17 +150,12 @@
     "3430": {
       "name": "Rematch Offer",
       "class": "regular",
-      "family": "suite",
+      "family": "retired",
+      "retired": "2026-09-04",
+      "replaced_by": "3420",
       "nip": "nips/3430-rematch-offer.md",
-      "p_markers": {
-        "opponent": "exactly one",
-        "arbiter": "exactly one",
-        "timestamper": "at most one"
-      },
-      "e_markers": {
-        "rematch_of": "exactly one",
-        "concluded_by": "exactly one"
-      }
+      "p_markers": {},
+      "e_markers": {}
     },
     "3440": {
       "name": "Composition",
@@ -168,6 +167,9 @@
       },
       "e_markers": {
         "game_session": "zero or one"
+      },
+      "term_tags": {
+        "rules": "exactly one"
       }
     },
     "3441": {
@@ -204,19 +206,15 @@
   },
   "attested_kinds": [
     3419,
-    3421,
     3422,
     3423,
-    3424,
     3425
   ],
   "pow_kinds": [
     3418,
     3420,
-    3421,
     3423,
-    3424,
-    3430,
+    3425,
     30422
   ],
   "generic_nip_files": [
@@ -239,9 +237,26 @@
     "attestation_kind": 3410,
     "elo_rating_attestation_kind": 3426,
     "glicko2_rating_attestation_kind": 3427,
-    "rating_filter_max_delta": 1000
+    "rating_filter_max_delta": 1000,
+    "rules_digest_regex": "^[0-9a-f]{64}$"
   },
   "doc_sync": [
+    {
+      "file": "nips/3422-game-session.md",
+      "must_contain": "The event MUST be signed by a **player** of the session"
+    },
+    {
+      "file": "nips/3425-conclusion.md",
+      "must_contain": "A Conclusion stating any other outcome is non-conforming."
+    },
+    {
+      "file": "nips/3420-direct-challenge.md",
+      "must_contain": "A Direct Challenge carries either both rematch tags or neither."
+    },
+    {
+      "file": "nips/3419-pairing.md",
+      "must_contain": "Exactly two `seat` tags, one per player pubkey"
+    },
     {
       "file": "nips/canonical-timing.md",
       "must_contain": "carrying **exactly one** of the following two designations"
@@ -255,12 +270,8 @@
       "must_contain": "**exactly one timing designation**"
     },
     {
-      "file": "nips/3430-rematch-offer.md",
-      "must_contain": "The event's timing designation mirrors the referenced session's"
-    },
-    {
-      "file": "nips/3421-accepted-challenge.md",
-      "must_contain": "| `e` `direct_challenge` | exactly one |"
+      "file": "nips/3420-direct-challenge.md",
+      "must_contain": "The timing designation MUST equal the concluded Game Session's"
     },
     {
       "file": "nips/3422-game-session.md",
@@ -283,12 +294,8 @@
       "must_contain": "the **canonical** Game Session for its founding"
     },
     {
-      "file": "nips/3424-adjudication-request.md",
-      "must_contain": "the **canonical** Game Session for its founding"
-    },
-    {
-      "file": "nips/3425-adjudication.md",
-      "must_contain": "the **canonical** Game Session for its founding"
+      "file": "nips/3425-conclusion.md",
+      "must_contain": "the **canonical** Game Session for its slot"
     },
     {
       "file": "nips/3418-open-challenge.md",
@@ -309,6 +316,14 @@
     {
       "file": "nips/30422-mood.md",
       "must_contain": "MUST equal the digest of the preimage rebuilt from its `move` and `position` tags"
+    },
+    {
+      "file": "nips/3420-direct-challenge.md",
+      "must_contain": "A **rules** tag names the **rule system** the two players commit to"
+    },
+    {
+      "file": "nips/3422-game-session.md",
+      "must_contain": "The Game Session MUST carry exactly one `rules` tag"
     }
   ],
   "code_sync": [
@@ -330,7 +345,7 @@
     {
       "repo": "sashite-nostr-relay-timing-policy.rs",
       "file": "src/pow.rs",
-      "must_contain": "pub const POW_KINDS: [u32; 7] = [{pow_kinds}];"
+      "must_contain": "pub const POW_KINDS: [u32; 5] = [{pow_kinds}];"
     },
     {
       "repo": "sanki.app.sveltekit",
