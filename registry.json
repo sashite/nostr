@@ -380,6 +380,11 @@
       "must_contain": "pub const POW_KINDS: [u32; 6] = [{pow_kinds}];"
     },
     {
+      "repo": "sashite-nostr-relay-timing-policy.rs",
+      "file": "src/slots.rs",
+      "must_contain": "pub const DEFAULT_MAX_PLIES_PER_SLOT: u32 = {max_plies_per_slot};"
+    },
+    {
       "repo": "sanki.app.sveltekit",
       "file": "src/lib/shell/nostr/relay-info.ts",
       "must_contain": "export const STRICT_TIMING_MAX_BACKDATE_S = {client_strict_max_backdate_secs};"
