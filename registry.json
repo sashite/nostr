@@ -237,6 +237,7 @@
   ],
   "constants": {
     "candidate_cap_k": 8,
+    "max_plies_per_slot": 32,
     "relay_past_tolerance_secs": 1,
     "relay_future_tolerance_secs": 5,
     "client_strict_max_backdate_secs": 5,
@@ -271,6 +272,22 @@
     {
       "file": "nips/canonical-timing.md",
       "must_contain": "carrying **exactly one** of the following two designations"
+    },
+    {
+      "file": "nips/canonical-timing.md",
+      "must_contain": "confers canonical timing on at most **`M`** events of one signer for one slot"
+    },
+    {
+      "file": "nips/canonical-timing.md",
+      "must_contain": "for the game suite, **`M = 32`** (`max_plies_per_slot` in its registry)"
+    },
+    {
+      "file": "nips/self-timed-timing-relay.md",
+      "must_contain": "it accepts at most `M` events of one signer for one slot"
+    },
+    {
+      "file": "nips/3423-ply.md",
+      "must_contain": "at most **`M = 32`** Plies of one signer for one `step`"
     },
     {
       "file": "nips/3418-open-challenge.md",
@@ -355,7 +372,7 @@
     {
       "repo": "sashite-nostr-timestamper-bot.rs",
       "file": "src/registry.rs",
-      "must_contain": "pub const DEFAULT_MAX_PLIES_PER_SLOT: u32 = {candidate_cap_k};"
+      "must_contain": "pub const DEFAULT_MAX_PLIES_PER_SLOT: u32 = {max_plies_per_slot};"
     },
     {
       "repo": "sashite-nostr-relay-timing-policy.rs",

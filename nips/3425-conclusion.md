@@ -44,7 +44,7 @@ The event MUST be signed by one of the two **players** of the session — the `p
 
 ### Attestation by the designated timestamper (attested mode)
 
-This section applies in **attested mode**. In self-timed mode the Conclusion's canonical timing is its own `created_at`, established by acceptance at one of the session's designated timing relays ([Canonical Timing](https://github.com/sashite/nostr/blob/main/nips/canonical-timing.md) §Canonical timing of an event).
+This section applies in **attested mode**. In self-timed mode the Conclusion's canonical timing is its own `created_at`, established by acceptance at the session's designated timing relay ([Canonical Timing](https://github.com/sashite/nostr/blob/main/nips/canonical-timing.md) §Canonical timing of an event).
 
 The designated timestamper publishes an Event Timestamp Attestation (kind `3410`) referencing this Conclusion via the required `attests`-marked `e` tag. Its `created_at` is then the Conclusion's canonical timing — the cutoff, and the timing for race resolution.
 

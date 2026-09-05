@@ -40,11 +40,11 @@ This NIP requires one designated third party — a matchmaker, carried by a dedi
 
 - **Matchmaker** (marker `matchmaker`): the party authorized to pair this Open Challenge with another by publishing a Pairing (kind `3419`). REQUIRED.
 - **Timestamper** (marker `timestamper`): the party who provides signed receipt timing by publishing Event Timestamp Attestations (kind `3410`). Present ⇒ the session is in **attested mode**.
-- **Timing relay(s)** (`timing_relay` tags): the relay(s) whose acceptance establishes canonical timing in **self-timed mode** (the default), each conforming to the [Self-Timed Timing Relay](https://github.com/sashite/nostr/blob/main/nips/self-timed-timing-relay.md) profile. Present ⇒ self-timed mode.
+- **Timing relay** (`timing_relay` tag): the relay whose acceptance establishes canonical timing in **self-timed mode** (the default), conforming to the [Self-Timed Timing Relay](https://github.com/sashite/nostr/blob/main/nips/self-timed-timing-relay.md) profile. Present ⇒ self-timed mode.
 
-A conforming Open Challenge carries exactly one of the two designations — a timestamper (attested) or one or more timing relays (self-timed) — never both, never neither.
+A conforming Open Challenge carries exactly one of the two designations — a timestamper (attested) or a timing relay (self-timed) — never both, never neither, never two of a kind: a session has exactly one timing authority ([Canonical Timing](https://github.com/sashite/nostr/blob/main/nips/canonical-timing.md) §Timing modes and mode selection).
 
-A Pairing is authoritative only if its signer is the matchmaker designated here and its **timing designation matches the one made here** — the same timestamper in attested mode, the same `timing_relay` set in self-timed mode — and the same holds for the other Open Challenge it pairs: two Open Challenges are pairable only if their timing designations are identical (kind `3419` §Consent constraints). The designated pubkeys MAY coincide (one operator cumulating roles); combined-role configurations concentrate trust and weaken structural defenses (§Security considerations).
+A Pairing is authoritative only if its signer is the matchmaker designated here and its **timing designation matches the one made here** — the same timestamper in attested mode, the same `timing_relay` in self-timed mode — and the same holds for the other Open Challenge it pairs: two Open Challenges are pairable only if their timing designations are identical (kind `3419` §Consent constraints). The designated pubkeys MAY coincide (one operator cumulating roles); combined-role configurations concentrate trust and weaken structural defenses (§Security considerations).
 
 The Open Challenge itself (kind `3418`) is never timed: like the Direct Challenge (kind `3420`), it is a founding event that *designates* the session's timing parties (timestamper, or timing relays). The Pairing (kind `3419`) is the timed event of this founding path.
 
@@ -55,11 +55,11 @@ The Open Challenge itself (kind `3418`) is never timed: like the Direct Challeng
 | Tag | Cardinality | Value | Description |
 |-----|-------------|-------|-------------|
 | `p` | one or two | pubkey, optional relay hint, role marker | exactly one `matchmaker`; and, in **attested mode**, exactly one `timestamper` |
-| `timing_relay` | zero or more | relay URL (`wss://…`) | in **self-timed mode** (the default), one or more designated timing relays; absent in attested mode |
+| `timing_relay` | zero or one | relay URL (`wss://…`) | in **self-timed mode** (the default), the designated timing relay; absent in attested mode |
 
 - `["p", "<matchmaker_pubkey>", "<relay_hint>", "matchmaker"]` — REQUIRED.
 - `["p", "<timestamper_pubkey>", "<relay_hint>", "timestamper"]` — present puts the session in attested mode.
-- `["timing_relay", "<wss://relay.example.com>"]` — one or more present puts the session in self-timed mode (the default); each designated relay must individually deserve the parties' trust ([Canonical Timing](https://github.com/sashite/nostr/blob/main/nips/canonical-timing.md) §Security).
+- `["timing_relay", "<wss://relay.example.com>"]` — present puts the session in self-timed mode (the default); the designated relay must deserve the parties' trust alone ([Canonical Timing](https://github.com/sashite/nostr/blob/main/nips/canonical-timing.md) §Security).
 
 The relay hint (third element) is OPTIONAL but SHOULD be present; when omitted, an empty string MAY be used. The `p` tags serve a dual purpose: semantic (the authorized third parties) and structural (the matchmaker discovers Open Challenges that authorize it via a standard `#p` filter).
 
@@ -133,7 +133,7 @@ The `content` field MUST be the empty string (`""`). An Open Challenge carries n
 
 A conforming Open Challenge event MUST satisfy all of the following:
 
-1. The event contains exactly one `matchmaker`-marked `p` tag and **exactly one timing designation**: either exactly one `timestamper`-marked `p` tag and no `timing_relay` tag (attested mode), or no `timestamper` and one or more `timing_relay` tags each carrying a `wss://` URL (self-timed mode, the default) — per the [Canonical Timing](https://github.com/sashite/nostr/blob/main/nips/canonical-timing.md) NIP §Timing modes and mode selection. Each designated pubkey is distinct from the event's `pubkey` (the signer).
+1. The event contains exactly one `matchmaker`-marked `p` tag and **exactly one timing designation**: either exactly one `timestamper`-marked `p` tag and no `timing_relay` tag (attested mode), or no `timestamper` and exactly one `timing_relay` tag carrying a `wss://` URL (self-timed mode, the default) — per the [Canonical Timing](https://github.com/sashite/nostr/blob/main/nips/canonical-timing.md) NIP §Timing modes and mode selection. Each designated pubkey is distinct from the event's `pubkey` (the signer).
 2. Exactly one `game` tag is present, with a valid game identifier matching `^[a-z][a-z0-9]{0,31}$`.
 3. Zero, one, or two `variant` tags are present. Each tag's second element is `self` or `opponent`; at most one tag per role; each tag's third element is a valid variant identifier matching `^[a-z][a-z0-9]{0,31}$`.
 4. At least one `time_control` tag is present, each with a valid format (per kind `3420` §Match-terms tags).

@@ -37,20 +37,20 @@ Direct Challenge events are **regular events** per NIP-01: immutable once signed
 This NIP requires exactly one **timing designation**, selecting the session's timing mode per the [Canonical Timing](https://github.com/sashite/nostr/blob/main/nips/canonical-timing.md) NIP §Timing modes and mode selection:
 
 - **Timestamper** (marker `timestamper`): a third party who provides signed receipt timing by publishing Event Timestamp Attestations (kind `3410`) for the session's events. Carried, in attested mode, by exactly one `timestamper`-marked `p` tag.
-- **Timing relay(s)** (`timing_relay` tags): the relay(s) whose acceptance establishes the session events' canonical timing in self-timed mode, each conforming to the [Self-Timed Timing Relay](https://github.com/sashite/nostr/blob/main/nips/self-timed-timing-relay.md) profile. Carried, in self-timed mode, as `["timing_relay", "<wss://relay.example.com>"]`, one or more.
+- **Timing relay** (`timing_relay` tag): the relay whose acceptance establishes the session events' canonical timing in self-timed mode, conforming to the [Self-Timed Timing Relay](https://github.com/sashite/nostr/blob/main/nips/self-timed-timing-relay.md) profile. Carried, in self-timed mode, as `["timing_relay", "<wss://relay.example.com>"]`, exactly once.
 
 The designation fixes the timing mode ([Canonical Timing](https://github.com/sashite/nostr/blob/main/nips/canonical-timing.md) §Canonical timing of an event):
 
 - **Attested mode** — a timestamper IS designated (and no `timing_relay` tag is carried). The canonical timing of the session's events is the designated timestamper's canonical attestation `created_at`; the events' own `created_at` is ignored.
-- **Self-timed mode** (the default) — NO timestamper is designated, and one or more timing relays ARE. The canonical timing of each event is its own `created_at`, once its acceptance by a designated timing relay is established — the relay's strict ingestion window (it refuses any event whose `created_at` is in the past relative to its clock, beyond a small past tolerance) is what makes the self-claim trustworthy. The designated relays' policies are verifiable via NIP-11 ([Self-Timed Timing Relay](https://github.com/sashite/nostr/blob/main/nips/self-timed-timing-relay.md) §NIP-11 advertisement).
+- **Self-timed mode** (the default) — NO timestamper is designated, and one timing relay IS. The canonical timing of each event is its own `created_at`, once its acceptance by the designated timing relay is established — the relay's strict ingestion window (it refuses any event whose `created_at` is in the past relative to its clock, beyond a small past tolerance) is what makes the self-claim trustworthy. The designated relay's policy is verifiable via NIP-11 ([Self-Timed Timing Relay](https://github.com/sashite/nostr/blob/main/nips/self-timed-timing-relay.md) §NIP-11 advertisement).
 
-The self-timed guarantee is **scoped to the designated relay(s)**: canonical timing is established for consumers who retrieve the session's events from a designated relay (or a mirror they trust to be faithful to one), because acceptance itself is the timing bound. It leaves **no in-event trace** — an event re-encountered elsewhere, on an arbitrary relay or in an export, carries only its self-declared `created_at`, and nothing distinguishes an honestly-timed event from a backdated one accepted by a lax relay. A consumer who cannot establish acceptance by a designated relay MUST treat the event as **pending** ([Canonical Timing](https://github.com/sashite/nostr/blob/main/nips/canonical-timing.md) §The pending state); the designation is what tells every verifier, forever, *which* relays to ask.
+The self-timed guarantee is **scoped to the designated relay**: canonical timing is established for consumers who retrieve the session's events from the designated relay (or a mirror they trust to be faithful to it), because acceptance itself is the timing bound. It leaves **no in-event trace** — an event re-encountered elsewhere, on an arbitrary relay or in an export, carries only its self-declared `created_at`, and nothing distinguishes an honestly-timed event from a backdated one accepted by a lax relay. A consumer who cannot establish acceptance by the designated relay MUST treat the event as **pending** ([Canonical Timing](https://github.com/sashite/nostr/blob/main/nips/canonical-timing.md) §The pending state); the designation is what tells every verifier, forever, *which* relay to ask.
 
 Designating a timestamper trades the self-timed baseline for signed, portable, third-party-verifiable timing — closing exactly the late-verifier gap above; whether a deployment offers it is a deployment choice, outside this generic NIP.
 
 In **attested mode**, the timestamper publishes Event Timestamp Attestations (kind `3410`, see the [Event Timestamp Attestation NIP](https://github.com/sashite/nostr/blob/main/nips/event-timestamp-attestation.md)) for the session's attested events: on this directed path, the Game Session (kind `3422`), each Ply (kind `3423`) and each Conclusion (kind `3425`) — and, on the matchmaking path, the Pairing (kind `3419`) before the Game Session. The Direct Challenge itself (kind `3420`) is NOT attested. Attestations from any signer other than the designated timestamper are ignored. In **self-timed mode** there are no attestations; the same events acquire canonical timing from their own `created_at` once a designated timing relay accepts them. Kinds `3426` (Elo Rating Attestation) and `3427` (Glicko-2 Rating Attestation) are generic, suite-independent NIPs signed by a rating authority outside the session's timing mode. The canonical timing is the authoritative source for race resolution and clock accounting; see [Canonical Timing](https://github.com/sashite/nostr/blob/main/nips/canonical-timing.md).
 
-The timing designation propagates to the Game Session, which MUST mirror it exactly (the same timestamper, or the same `timing_relay` set).
+The timing designation propagates to the Game Session, which MUST mirror it exactly (the same timestamper, or the same `timing_relay`).
 
 ### Tags
 
@@ -59,7 +59,7 @@ The timing designation propagates to the Game Session, which MUST mirror it exac
 | Tag | Cardinality | Value | Description |
 |-----|-------------|-------|-------------|
 | `p` | one or two | pubkey, optional relay hint, role marker | exactly one `opponent` (the challenged player); and, in **attested mode**, exactly one `timestamper` |
-| `timing_relay` | zero or more | relay URL (`wss://…`) | in **self-timed mode** (the default), one or more designated timing relays; absent in attested mode |
+| `timing_relay` | zero or one | relay URL (`wss://…`) | in **self-timed mode** (the default), the designated timing relay; absent in attested mode |
 
 The `p` tags MUST carry a role marker as the fourth element:
 
@@ -212,7 +212,7 @@ The protocol intentionally does NOT restrict characters such as `<`, `>`, `&`, `
 
 A conforming Direct Challenge event MUST satisfy all of the following:
 
-1. The event contains exactly one `opponent`-marked `p` tag and **exactly one timing designation**: either exactly one `timestamper`-marked `p` tag and no `timing_relay` tag (attested mode), or no `timestamper` and one or more `timing_relay` tags each carrying a `wss://` URL (self-timed mode, the default) — per the [Canonical Timing](https://github.com/sashite/nostr/blob/main/nips/canonical-timing.md) NIP §Timing modes and mode selection.
+1. The event contains exactly one `opponent`-marked `p` tag and **exactly one timing designation**: either exactly one `timestamper`-marked `p` tag and no `timing_relay` tag (attested mode), or no `timestamper` and exactly one `timing_relay` tag carrying a `wss://` URL (self-timed mode, the default) — per the [Canonical Timing](https://github.com/sashite/nostr/blob/main/nips/canonical-timing.md) NIP §Timing modes and mode selection.
 2. The pubkeys of all `p` tags MUST be distinct from the event's `pubkey` (the challenger). The `opponent` pubkey MUST be distinct from the `timestamper` pubkey (attested mode).
 3. Exactly one `game` tag is present, with a valid game identifier matching `^[a-z][a-z0-9]{0,31}$`.
 4. Zero, one, or two `variant` tags are present. Each `variant`'s third element is a valid variant identifier matching `^[a-z][a-z0-9]{0,31}$`.

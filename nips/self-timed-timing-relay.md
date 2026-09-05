@@ -31,6 +31,10 @@ A rejection under either bound SHOULD use the standardized `invalid:` prefix in 
 
 A rejected event was never stored: it acquires no timing and carries no penalty beyond the retry.
 
+### Per-slot ceiling
+
+Where a consuming application bounds the number of events one signer may have timed for one slot it owns ([Canonical Timing](https://github.com/sashite/nostr/blob/main/nips/canonical-timing.md) §Bounding a signer's candidates for one slot), a conforming timing relay enforces that ceiling **at ingestion**: it accepts at most `M` events of one signer for one slot — the first `M` it receives — and rejects any further one. The slot is whatever the consuming kind defines (in the game suite, kind `3423`: the `game_session`-marked `e` tag, the signer's pubkey and the `step` tag; `M = 32`, `max_plies_per_slot`). A rejection under the ceiling follows §Rejections (`invalid: slot ceiling reached`, the wording again not a wire contract); a rejected event was never stored, so it acquires no timing anywhere. The ceiling bounds every consumer's work identically, at the source, which is why it is the relay's and not the consumers'.
+
 ### NIP-11 advertisement
 
 A conforming timing relay MUST advertise its enforced window in its [NIP-11](https://github.com/nostr-protocol/nips/blob/master/11.md) information document, as `limitation.created_at_lower_limit` (the past tolerance) and `limitation.created_at_upper_limit` (the future tolerance). This profile requires both fields to be interpreted as **deltas in seconds relative to the relay's current time** — how far into the past, respectively the future, an accepted `created_at` may lie. (NIP-11 itself does not fix delta-versus-absolute semantics in prose; the delta reading is the de-facto one, consistent with NIP-11's own example values, and this profile makes it a requirement.) The advertised bounds MUST equal the enforced tolerances — derived from the same configuration, so the advertised and the enforced window cannot drift apart. Because the bounds are relative, the advertisement is a **constant of the configuration**: the document changes only when the configuration does.
@@ -48,11 +52,11 @@ Because acceptance requires `created_at` to be at or ahead of the relay's clock 
 - **The relay is the trust anchor.** A malicious or misconfigured relay can accept backdated events and leaves no public artifact of having done so. Applications SHOULD treat relay-operator honesty as part of their trust model, prefer operators independent of other per-context authorities, and offer a signed-attestation mode where late verifiability matters.
 - **No late verifiability.** Conformance vouches for timing at ingestion, toward the relay's readership; it embeds no proof in the event. Consumers who cannot read from the conforming relay gain nothing from the profile.
 - **Mirrors.** A mirror of a conforming relay preserves timing trust only if it replicates faithfully and its consumers trust that replication; the profile itself says nothing about mirrors.
-- **Rate limiting.** A relay serving clock-timed applications SHOULD rate-limit acceptances per signer for flood-prone kinds, so a burst of candidates cannot inflate consumers' work; this is the self-timed analogue of an attesting party's rate limit.
+- **Rate limiting.** A relay serving clock-timed applications SHOULD rate-limit acceptances per signer for flood-prone kinds, so a burst of candidates cannot inflate consumers' work; the per-slot ceiling (§Per-slot ceiling) is the normative form of this for kinds that define slots, and the self-timed analogue of an attesting party's ceiling.
 
 ## Reference deployment
 
-Sashité's timing relay ships this profile with a past tolerance of **1 second** and a future tolerance of **5 seconds**; its client treats a relay as conforming when the advertised past bound is at most **5 seconds**, uses a 1-second forward buffer, a 2-second bump per retry (at most 3), and a per-relay clock offset clamped to ±60 seconds. These are deployment choices, not part of the profile; a client conforms through §Client publishing guidance alone.
+Sashité's timing relay ships this profile with a past tolerance of **1 second**, a future tolerance of **5 seconds** and a per-slot ceiling of **32** Plies (kind `3423`) per signer and `step`; its client treats a relay as conforming when the advertised past bound is at most **5 seconds**, uses a 1-second forward buffer, a 2-second bump per retry (at most 3), and a per-relay clock offset clamped to ±60 seconds. These are deployment choices, not part of the profile; a client conforms through §Client publishing guidance alone.
 
 ## References
 
