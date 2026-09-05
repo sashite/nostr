@@ -83,16 +83,16 @@ The `p` tags serve a dual purpose: semantic (the participants and the timing aut
 | `game` | exactly one | game identifier | the game context (equal to both Open Challenges') |
 | `variant` | exactly two (one per player) | pubkey + variant identifier | each player's resolved variant |
 | `time_control` | one or more | duration + optional increment + optional plies | the agreed time-control configuration |
-| `rules` | exactly one | digest + optional retrieval hint | the rule-system document (equal to both Open Challenges') |
+| `e` `rules` | exactly one | event id, optional relay hint, marker `rules` | the rule system (kind `3417`), the one both Open Challenges reference |
 | `seat` | exactly two (one per player) | pubkey + seat-name | each player's seat, drawn by the matchmaker |
 
 The `game` tag is `["game", "<game_id>"]` and MUST equal the `game` of both referenced Open Challenges.
 
-Each **variant** tag is `["variant", "<player_pubkey>", "<variant_id>"]` — **pubkey-based**, now that both players are known (the role→pubkey transition described in kind `3418` §Role-based ownership). **Exactly one per player, unconditionally**: the Pairing resolves every preference left open by the Open Challenges, so both players' variants are fixed here — a single-variant game simply repeats its one style's identifier. The resolved variants MUST satisfy both Open Challenges' role preferences (§Consent constraints). The identifiers' meaning stays opaque to the protocol (the rule-system document named by `rules` interprets them), mirroring kind `3422` §Variants.
+Each **variant** tag is `["variant", "<player_pubkey>", "<variant_id>"]` — **pubkey-based**, now that both players are known (the role→pubkey transition described in kind `3418` §Role-based ownership). **Exactly one per player, unconditionally**: the Pairing resolves every preference left open by the Open Challenges, so both players' variants are fixed here — a single-variant game simply repeats its one style's identifier. The resolved variants MUST satisfy both Open Challenges' role preferences (§Consent constraints). The identifiers' meaning stays opaque to the protocol (the rule system named by `rules` interprets them), mirroring kind `3422` §Variants.
 
 The **time_control** tag uses the format and multi-period semantics of the Direct Challenge (kind `3420` §Match-terms tags) and MUST be **identical** to the time-control configuration of both referenced Open Challenges. Identity is compared on the **parsed period sequence**: the same number of periods in the same order, each pair equal in duration, in increment **presence and value**, and in plies **presence and value**. No normalization is applied: a period with no increment and a period with an explicit increment of `0` are **not** identical (kind `3420` §Match-terms tags).
 
-The **rules** tag is `["rules", "<digest>", "<hint>"]` (kind `3420` §Match-terms tags) and MUST carry the digest of **both** referenced Open Challenges, which MUST be equal: the rule-system document is a matching term, not a term the matchmaker resolves. The hint MAY be either Open Challenge's or the matchmaker's own.
+The **rules** reference is `["e", "<rule_system_event_id>", "<relay_hint>", "rules"]` (kind `3420` §Match-terms tags) and MUST name the Rule System event (kind `3417`) referenced by **both** Open Challenges, which MUST be the same: the rule system is a matching term, not a term the matchmaker resolves. The relay hint MAY be either Open Challenge's or the matchmaker's own.
 
 Each **seat** tag is `["seat", "<player_pubkey>", "<seat_name>"]`, the seat-name being `first` or `second` (kind `3420` §Match-terms tags); the two players MUST hold the two distinct values. The matchmaker **draws** the seats — a fair random draw, typically — since the pool path has no challenger to declare one and the suite designates no other party to draw: the matchmaker is already the party whose choices within consented bounds the pool accepts, and an explicit draw here is preferable to any derivation from event ids it could grind. The Game Session mirrors the assignment (kind `3422` §Seats).
 
@@ -114,7 +114,7 @@ The `content` field MUST be the empty string (`""`). A Pairing carries no narrat
 
 A conforming Pairing event MUST satisfy all of the following. Constraints 4 and 12–15 are checkable from the event alone; the rest require the two referenced Open Challenges (and, for constraints 10 and 11, external data: the Pairing's canonical timing, the filtering players' contact lists, and the pinned rating attestations).
 
-1. Exactly two `open_challenge`-marked `e` tags, referencing retrievable, signature-valid, **conforming** Open Challenge events (kind `3418`, per its §Semantic constraints) whose signers are distinct.
+1. Exactly two `open_challenge`-marked `e` tags, referencing retrievable, signature-valid, **conforming** Open Challenge events (kind `3418`, per its §Semantic constraints) whose signers are distinct — and, besides the `rules` reference (constraint 9), no other `e` tag.
 2. The event's `pubkey` (the matchmaker) equals the `matchmaker`-marked pubkey of **both** referenced Open Challenges.
 3. Exactly two `player`-marked `p` tags, whose pubkeys equal the signers of the two referenced Open Challenges (one each).
 4. Exactly two `seat` tags, one per player pubkey, carrying `first` and `second` (one each).
@@ -122,7 +122,7 @@ A conforming Pairing event MUST satisfy all of the following. Constraints 4 and 
 6. Exactly one `game` tag whose value equals the `game` of **both** Open Challenges.
 7. Exactly two `variant` tags are present, one per player pubkey, and the resolved per-player variants satisfy, for each player P with resolved variant `vP`: (a) if P's own Open Challenge carries a `self` variant, `vP` equals it; and (b) if the **other** player's Open Challenge carries an `opponent` variant, `vP` equals it. A player whose variant is constrained by neither (a) nor (b) MAY be assigned any variant by the matchmaker — but the assignment is always **written**: the Pairing carries one resolved variant per player, unconditionally.
 8. The `time_control` configuration is identical to that of **both** Open Challenges.
-9. Exactly one `rules` tag is present, whose digest (second element) equals the `rules` digest of **both** Open Challenges. Two Open Challenges with different `rules` digests are **incompatible** and MUST NOT be paired, whatever their other terms.
+9. Exactly one `rules`-marked `e` tag is present, whose second element equals the second element of the `rules`-marked `e` tag of **both** Open Challenges (the relay hint MAY differ). Two Open Challenges whose `rules` references name different Rule System events are **incompatible** and MUST NOT be paired, whatever their other terms.
 10. Each player satisfies the **other** player's Open Challenge `filter`, evaluated at the Pairing's canonical timing:
    - for `everyone` (or an absent filter): trivially;
    - for `following`: the filtering player follows the other, per the filtering player's most recent NIP-02 contact list (kind `3`) whose `created_at` is less than or equal to the Pairing's canonical timing — the suite's uniform at-or-before anchoring for consulting a replaceable list. The contact list being a replaceable event, this leg is fully verifiable only by consumers who observed the list at the relevant time (the matchmaker, the players, live observers); a late verifier who can no longer reconstruct the list state SHOULD treat the matchmaker's pairing and the players' founding of the session as evidence of satisfaction rather than presume non-conformance;
@@ -149,8 +149,8 @@ This greedy procedure yields the same matching for every consumer from the publi
 The Pairing **declares** the session; it does not make it playable. **Either player** founds it by publishing a Game Session (kind `3422`) whose founding-reference `e` tag points to the **canonical** Pairing (marker `pairing`), within the Pairing's `found_until` window; should both publish, the canonical Game Session is decided by meta-resolution (kind `3422` §Idempotence and race resolution) — the two candidates being identical in content, since the Pairing leaves nothing open. The Game Session:
 
 - carries the two players (from the Pairing's `player` tags), their variants (from the Pairing's `variant` tags) and their seats (from the Pairing's `seat` tags);
-- mirrors the timing designation and the `rules` term;
-- carries the initial position the rule-system document prescribes and, via its own canonical timing, establishes t₀.
+- mirrors the timing designation and the `rules` reference;
+- carries the initial position the rule system prescribes and, via its own canonical timing, establishes t₀.
 
 From the Game Session onward the lifecycle is identical to the directed path: Ply (kind `3423`), Conclusion (kind `3425`), and optional rating attestations (kinds `3426`/`3427`) all apply unchanged. A matchmade session contributes to ratings exactly as a directed one does, subject to the pool scope in effect (a `pervariant` scope excludes multi-variant sessions from rating filters; a `pergame` scope rates them together).
 
@@ -178,7 +178,7 @@ The matchmaker pairs Alice's and Bob's `sanki` ōgi 5+3 Open Challenges:
  ["p", "<bob_pubkey>", "wss://relay.example.com", "player"],
  ["timing_relay", "wss://relay.example.com"],
  ["game", "sanki"],
- ["rules", "3f6d1a0c9e4b2a7d5c8e1f0a9b3c7d2e4f6a8b0c1d3e5f7a9b2c4d6e8f0a1b3c", "https://blobs.example.com"],
+ ["e", "000004c1a6e2b9d3f7e0a2c4b6d8f1e3a5c7e9b0d2f4a6c8e0b2d4f6a8c0e2b4", "wss://relay.example.com", "rules"],
  ["variant", "<alice_pubkey>", "ogi"],
  ["variant", "<bob_pubkey>", "ogi"],
  ["seat", "<bob_pubkey>", "first"],
@@ -210,7 +210,7 @@ Bob's Open Challenge fixed `self = ogi` and left `opponent` open; Dana's fixed `
  ["p", "<dana_pubkey>", "wss://relay.example.com", "player"],
  ["timing_relay", "wss://relay.example.com"],
  ["game", "sanki"],
- ["rules", "3f6d1a0c9e4b2a7d5c8e1f0a9b3c7d2e4f6a8b0c1d3e5f7a9b2c4d6e8f0a1b3c", "https://blobs.example.com"],
+ ["e", "000004c1a6e2b9d3f7e0a2c4b6d8f1e3a5c7e9b0d2f4a6c8e0b2d4f6a8c0e2b4", "wss://relay.example.com", "rules"],
  ["variant", "<bob_pubkey>", "ogi"],
  ["variant", "<dana_pubkey>", "chess"],
  ["seat", "<dana_pubkey>", "first"],
@@ -255,3 +255,4 @@ Matchmaker implementations SHOULD draw the seats with a fair source of randomnes
 - Kind `3420` — Direct Challenge (the directed founding alternative)
 - [Event Timestamp Attestation](https://github.com/sashite/nostr/blob/main/nips/event-timestamp-attestation.md) — primitive for the Pairing's attestation
 - [Canonical Timing](https://github.com/sashite/nostr/blob/main/nips/canonical-timing.md) — timing modes, canonical timing, meta-resolution
+- [Rule System](https://github.com/sashite/nostr/blob/main/nips/3417-rule-system.md) — the `rules` reference: the signed event naming the executable module a session is played under

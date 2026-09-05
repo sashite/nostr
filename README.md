@@ -22,12 +22,13 @@ verdict is verified under that rule system rather than believed.
 
 ## Suite kinds
 
-The session lifecycle for chess-family games — challenges and matchmaking,
-sessions, plies, conclusions, rematches, challenge policies, moods, and
-composed puzzles.
+The session lifecycle for chess-family games — rule systems, challenges and
+matchmaking, sessions, plies, conclusions, rematches, challenge policies, moods,
+and composed puzzles.
 
 | Kind | NIP |
 |------|-----|
+| `3417` | [Rule System](nips/3417-rule-system.md) |
 | `3418` | [Open Challenge](nips/3418-open-challenge.md) |
 | `3419` | [Pairing](nips/3419-pairing.md) |
 | `3420` | [Direct Challenge](nips/3420-direct-challenge.md) |

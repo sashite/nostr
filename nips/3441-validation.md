@@ -42,7 +42,7 @@ Never attested, and belonging to no session: a Validation's canonical timing fol
 
 | Tag | Cardinality | Value | Description |
 |-----|-------------|-------|-------------|
-| `e` `composition` | exactly one | event id, optional relay hint, marker `composition` | the Composition (kind `3440`) this verdict judges — the walk is performed under the rule-system document its `rules` tag names (kind `3440` §Tags), never under another |
+| `e` `composition` | exactly one | event id, optional relay hint, marker `composition` | the Composition (kind `3440`) this verdict judges — the walk is performed under the rule system its `rules` reference names (kind `3440` §Tags), never under another |
 | `p` `composer` | exactly one | pubkey, optional relay hint, role marker `composer` | the Composition's signer — routes the verdict to them via one `#p` subscription |
 | `alt` | 0 or 1 | human-readable string | NIP-31 fallback (e.g. `"A validated Sanki puzzle."`) |
 | `L` | 0 or 1 | a theme namespace | NIP-32 label namespace, present only on `valid` (§Themes) |
@@ -88,7 +88,7 @@ A single status token matching `^[a-z][a-z0-9_]{0,31}$`. **One token is reserved
 
 A consumer that recognizes nothing else still answers its user's question — *is this puzzle good* — by one comparison against `valid`, and SHOULD surface unrecognized decline tokens verbatim.
 
-There is **no transient status**, and none is possible: a validator judges an event it has retrieved, so the material can never be missing at the moment of the verdict. Republishing an identical Composition after a decline is therefore never the repair; every decline names something in the event to change. (The split family this kind once served carried an `unavailable` token for a Solution whose Problem could not be fetched; the merge removed the second event and the status with it — this suite's *Design Notes — Puzzles* §What the merge deletes.)
+There is **no transient status**, and none is possible: a validator judges an event it has retrieved, so the material can never be missing at the moment of the verdict. The one thing a validator may lack is the **rule system** itself — the Rule System event the Composition references, or its module (kind `3417` §Retrieval and verification): a validator that cannot establish it does not judge — the Composition stays unjudged, never declined — and a validator walks the certificate through that module and no other. Republishing an identical Composition after a decline is therefore never the repair; every decline names something in the event to change. (The split family this kind once served carried an `unavailable` token for a Solution whose Problem could not be fetched; the merge removed the second event and the status with it — this suite's *Design Notes — Puzzles* §What the merge deletes.)
 
 A decline names a **reason, never a value**: `depth_mismatch` says that the bound is wrong, never which bound is right. This follows from carrying no derived tags, and it is deliberate — the value is a pure function of the certificate, which the composer holds. A repairing client re-derives it locally and proposes the correction; nothing is transported that the recipient does not already have.
 

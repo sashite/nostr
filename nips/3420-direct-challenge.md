@@ -20,7 +20,7 @@ A Direct Challenge carrying a `rematch_of` reference proposes a rematch of a con
 
 Initiating a session on Nostr requires a public, signed proposal that fixes session terms cryptographically. A Direct Challenge expresses one player's offer to play another specific player under specific terms, witnessed by relays. The challenged player either founds the session (Game Session, kind `3422`) or remains silent (letting the challenge expire). No "decline" event is defined; silence is the refusal.
 
-This NIP carries only the structural and lifecycle aspects of the challenge. Game-specific semantics — what a given variant identifier means within a given game context, what the piece movements are, how time accounting elapses, how the session concludes — are determined by the rule-system document the challenge names (§Match-terms tags, the `rules` term). The suite designates **no arbiter**: every rule question of the session is a function of its public events and of that document, so any consumer can compute the same answer, and the players themselves found and conclude the session (kind `3422`; kind `3425`).
+This NIP carries only the structural and lifecycle aspects of the challenge. Game-specific semantics — what a given variant identifier means within a given game context, what the piece movements are, how time accounting elapses, how the session concludes — are determined by the rule system the challenge names (§Match-terms tags, the `rules` reference — a Rule System event, kind `3417`). The suite designates **no arbiter**: every rule question of the session is a function of its public events and of that rule system's module, so any consumer can compute the same answer, and the players themselves found and conclude the session (kind `3422`; kind `3425`).
 
 A Direct Challenge MAY leave either player's variant — the challenged player's, the challenger's own, or both — or the seat assignment unfixed. In that case, the challenged player supplies the missing piece(s) in the Game Session. Omitting one's own variant is a deliberate **delegation**: the challenger consents, by omission, to the challenged player choosing the variant the challenger will play.
 
@@ -84,7 +84,7 @@ Constraints on the pubkeys:
 | `variant` | zero to two | pubkey + variant identifier | variant assigned to a player |
 | `time_control` | one or more | duration + optional increment + optional plies | session time-accounting period |
 | `seat` | zero or one | `first` or `second` | seat declared by the challenger (the challenged player implicitly receives the other value) |
-| `rules` | exactly one | digest + optional retrieval hint | the rule-system document the session is played under |
+| `e` `rules` | exactly one | event id, optional relay hint, marker `rules` | the rule system (kind `3417`) the session is played under |
 
 At least one `time_control` tag MUST be present. Multiple `time_control` tags MAY be present to encode multi-period time controls (e.g., classical chess time controls with extra time after a given move count).
 
@@ -133,7 +133,7 @@ The semantics:
 | `duration` + `increment` + `plies` | Quota-based time control (byōyomi, Canadian): the period covers `plies` plies, then resets. |
 | `duration: 0` + `increment` + `plies` | Per-move time accounting with no main clock. |
 
-When multiple `time_control` tags are present, they are applied sequentially in tag order (e.g., main time bank followed by overtime periods). The precise per-ply accounting — spend rules, increment timing, period transitions, and timeout detection — is rule-system-defined; the rule-system document named by `rules` specifies it (for the reference `sanki` rule system: *Time Accounting — Sanki*, incorporated in the kernel the manifest names).
+When multiple `time_control` tags are present, they are applied sequentially in tag order (e.g., main time bank followed by overtime periods). The precise per-ply accounting — spend rules, increment timing, period transitions, and timeout detection — is rule-system-defined; the rule system named by `rules` implements it (for the reference `sanki` rule system, per its *Time Accounting — Sanki*, which its module implements).
 
 A **seat** tag declares the seat the signer (the challenger) claims in the proposed session:
 
@@ -145,16 +145,17 @@ A **seat** tag declares the seat the signer (the challenger) claims in the propo
 
 If the `seat` tag is absent, the seat assignment is unfixed and supplied by the challenged player in the Game Session.
 
-A **rules** tag names the **rule system** the two players commit to for the session:
+A **rules** reference names the **rule system** the two players commit to for the session — a Rule System event (kind `3417`):
 
-`["rules", "<digest>", "<hint>"]`
+`["e", "<rule_system_event_id>", "<relay_hint>", "rules"]`
 
-- The second element is the **SHA-256 digest**, as 64 lowercase hexadecimal characters (`^[0-9a-f]{64}$`), of the **rule-system document** governing the session: the complete, machine-readable statement of the rules under which every Ply is judged and the session is concluded — movement, legality, terminations, time accounting, and whatever else the game requires. The document is **content-addressed**: its digest is its identity, and a document with a different digest is a different rule system, even for the same `game`.
-- The third element is OPTIONAL: a **retrieval hint**, the URL of a server from which the document can be fetched by its digest (a [Blossom](https://github.com/hzrd149/blossom) server, or any HTTP location the application understands). It is a convenience, never an identity: a consumer that retrieves the document MUST verify that its SHA-256 equals the digest and MUST NOT trust a document whose digest differs, whatever the hint. An empty string MAY stand in its position.
+- The second element is the **event id** of a conforming Rule System event (kind `3417`): the signed publication of an executable statement of the rules — a WebAssembly module, named by its digest in that event, under a declared ABI — governing the session. Every Ply is judged and the session is concluded by what that module computes: movement, legality, terminations, time accounting, and whatever else the game requires. The rule system is **content-addressed twice over**: the event is immutable and is the rule system's identity, the module's digest is its behavior's; a different event is a different rule system, even for the same `game` and the same module.
+- The third element is OPTIONAL: a **relay hint**, the URL of a relay from which the Rule System event can be fetched by id. It is a convenience, never an identity: a consumer verifies the event's signature and kind, then the module against the digest the event carries (kind `3417` §Retrieval and verification). An empty string MAY stand in its position.
+- The fourth element is the marker `rules`.
 
-The **format** of the rule-system document is defined by the consuming application for each `game` — this NIP does not prescribe it, exactly as it does not prescribe the encodings of positions and moves. For the reference `sanki` rule system, the document is the manifest specified in *Rule System — Sanki* (in this suite's application layer): the identifier and digests of the fixed rule kernel it targets, the pseudo-legal movement tables ([GGN](https://sashite.dev/specs/ggn/1.0.0/)) of each variant, and the parameters of the game's terminations, captures and promotions. The document MUST prescribe a **deterministic** initial position for the session's variants: the suite designates no party to draw a randomized setup.
+The referenced Rule System event's `game` MUST equal this event's `game` (kind `3417` §Referencing a rule system). The **interface** of the module — the ABI the Rule System event names — is defined by the consuming application for each `game`; this NIP does not prescribe it, exactly as it does not prescribe the encodings of positions and moves. For the reference `sanki` rule system, the module implements the ABI its application layer specifies, and reports the variants it defines, their initial positions and their parameters. The rule system MUST prescribe a **deterministic** initial position for the session's variants: the suite designates no party to draw a randomized setup.
 
-`rules` completes `game` and `variant`: `game` names the family, `variant` selects each player's piece set and movement within the document, `rules` says **which** document. Every consumer of the session — the players' clients, observers, rating authorities — applies **exactly** this document and nothing else, and a session can be replayed from public events alone to the same verdict by anyone holding the document: this is what allows the suite to do without an arbiter, the founding (kind `3422`) and the conclusion (kind `3425`) being signed by the players and **verified**, not believed. A rule-system document is frozen for the life of the session: a revised document (a rebalancing, a fix) is a new digest, which applies only to sessions founded under it.
+`rules` completes `game` and `variant`: `game` names the family, `variant` selects each player's piece set and movement within the rule system, `rules` says **which** rule system. Every consumer of the session — the players' clients, observers, rating authorities — runs **exactly** this module and nothing else, and a session can be replayed from public events alone to the same verdict by anyone holding it: this is what allows the suite to do without an arbiter, the founding (kind `3422`) and the conclusion (kind `3425`) being signed by the players and **verified**, not believed. A rule system is frozen for the life of the session: a revised rule system (a rebalancing, a fix) is a new module and a new event, which applies only to sessions founded under it (kind `3417` §Revision).
 
 #### Lifecycle tags
 
@@ -174,7 +175,7 @@ The `nonce` tag follows NIP-13.
 | `e` `rematch_of` | zero or one | event id, optional relay hint, marker `rematch_of` | the **concluded** Game Session (kind `3422`) whose rematch is proposed |
 | `e` `concluded_by` | zero or one | event id, optional relay hint, marker `concluded_by` | a Conclusion (kind `3425`) of that same session — the proof that it is over |
 
-A Direct Challenge carries either both rematch tags or neither. When both are present the event is a **rematch challenge** and §Rematch challenge applies; otherwise it carries no `e` tag at all (a fresh challenge references no prior suite event).
+A Direct Challenge carries either both rematch tags or neither. When both are present the event is a **rematch challenge** and §Rematch challenge applies; otherwise its only `e` tag is the `rules` reference (a fresh challenge references no prior *session* event).
 
 ### Rematch challenge
 
@@ -182,7 +183,7 @@ A rematch challenge proposes to replay a concluded session between the same two 
 
 - **Players.** The signer MUST be one of the two `player`-marked pubkeys of the concluded Game Session, and the `opponent` MUST be the other.
 - **Proof of conclusion.** `concluded_by` MUST reference a conforming Conclusion (kind `3425`) whose `game_session` reference names the same event as `rematch_of`. Any conforming Conclusion of the session serves, canonical or not: it is a proof of *conclusion*, not of *outcome* — the session's outcome remains the canonical Conclusion's alone (kind `3425` §Idempotence and finality). A rematch cannot be proposed for a session that has not concluded.
-- **Inherited terms.** The `game` and `rules` tags MUST equal the concluded Game Session's. The `time_control` tags MUST equal the concluded session's element-wise and in order. Both `variant` tags MUST be present and MUST assign each player the variant they held in the concluded session (the concluded Game Session's `variant` tags). The timing designation MUST equal the concluded Game Session's (the same `timestamper`, or the same `timing_relay` set).
+- **Inherited terms.** The `game` tag MUST equal the concluded Game Session's, and the `rules` reference MUST name the same Rule System event as the concluded Game Session's (the relay hint MAY differ). The `time_control` tags MUST equal the concluded session's element-wise and in order. Both `variant` tags MUST be present and MUST assign each player the variant they held in the concluded session (the concluded Game Session's `variant` tags). The timing designation MUST equal the concluded Game Session's (the same `timestamper`, or the same `timing_relay` set).
 - **Swapped seats.** The `seat` tag MUST be present and MUST carry the **other** value than the one the signer held in the concluded session (its `seat` tag there): the challenged player thereby receives the seat the challenger held.
 
 Nothing is left open: a rematch challenge fixes both variants and the seat, so the Game Session founded on it supplies no term of its own. Its `accept_until` is the offerer's choice, as for any challenge; its `content` is free.
@@ -220,16 +221,16 @@ A conforming Direct Challenge event MUST satisfy all of the following:
 7. If a `seat` tag is present, its second element is `first` or `second`.
 8. Exactly one `accept_until` tag is present, with a value strictly greater than `created_at`.
 9. Exactly one `nonce` tag is present, carries its committed difficulty as its third element, and the event id satisfies NIP-13 against that committed difficulty — never against a relay's advertised minimum (an ingestion policy, not conformance).
-10. Exactly one `rules` tag is present, whose second element matches `^[0-9a-f]{64}$` (per §Match-terms tags).
-11. The event carries either no `e` tag, or exactly one `rematch_of`-marked and exactly one `concluded_by`-marked `e` tag and no other. In the latter case (a rematch challenge) the event satisfies §Rematch challenge: the signer and the `opponent` are the two players of the referenced concluded Game Session; `concluded_by` references a conforming Conclusion of that session; `game`, `rules`, the `time_control` sequence, both `variant` tags and the timing designation equal the concluded Game Session's; and the `seat` tag is present and is the other value than the signer's seat there.
+10. Exactly one `rules`-marked `e` tag is present, whose second element is a 64-character lowercase hex event id (per §Match-terms tags); on cross-event validation it references a conforming Rule System event (kind `3417`) whose `game` equals this event's.
+11. Besides the `rules` reference, the event carries either no `e` tag, or exactly one `rematch_of`-marked and exactly one `concluded_by`-marked `e` tag and no other. In the latter case (a rematch challenge) the event satisfies §Rematch challenge: the signer and the `opponent` are the two players of the referenced concluded Game Session; `concluded_by` references a conforming Conclusion of that session; `game`, the Rule System event the `rules` reference names, the `time_control` sequence, both `variant` tags and the timing designation equal the concluded Game Session's; and the `seat` tag is present and is the other value than the signer's seat there.
 
-Constraints 1–10 are checkable from the event alone; constraint 11 requires cross-event validation against the referenced Game Session and Conclusion. Whether the rule-system document named by `rules` is retrievable is not a conformance matter (§Validation responsibility).
+Constraints 1–9 and the structural part of 10 are checkable from the event alone; the resolution of the `rules` reference (constraint 10) is checked against the referenced Rule System event, and constraint 11 requires cross-event validation against the referenced Game Session and Conclusion. Whether the rule system's module is retrievable and usable is not a conformance matter (§Validation responsibility).
 
 ### Validation responsibility
 
-Validation of a Direct Challenge against the semantic constraints (§Semantic constraints) is the responsibility of the **client** and the **relay**. A relay additionally enforces its advertised NIP-13 minimum difficulty at ingestion — a relay policy, distinct from conformance.
+Validation of a Direct Challenge against the semantic constraints (§Semantic constraints) is the responsibility of the **client** and the **relay** — a relay checking the structural part of constraint 10 only, the resolution of the `rules` reference being the client's. A relay additionally enforces its advertised NIP-13 minimum difficulty at ingestion — a relay policy, distinct from conformance.
 
-Validation of the proposed terms in the broader sense (e.g., whether the rule-system document named by `rules` is retrievable and implementable by the client, whether it defines the proposed `game` / `variant` combination, or whether the time-control configuration is one the client can account for) is the responsibility of the **challenged player's client** when deciding whether to found the session. A client MUST NOT publish a Game Session for a challenge whose rule-system document it cannot retrieve and execute: it would be committing to a session it cannot play or conclude.
+Validation of the proposed terms in the broader sense (e.g., whether the rule system named by `rules` is **usable** by the client — its event and its module retrieved and verified, its ABI one the client implements, kind `3417` §Retrieval and verification — whether it defines the proposed `game` / `variant` combination, or whether the time-control configuration is one the client can account for) is the responsibility of the **challenger's client** before publishing and of the **challenged player's client** when deciding whether to found the session. A client MUST NOT publish a Direct Challenge, nor a Game Session for one, under a rule system it cannot retrieve, verify and execute: it would be committing to a session it cannot play or conclude.
 
 Separately, a **deployment MAY gate the *eligibility* to impose certain optional terms** behind its own policy — independent of format validity, which stays as above. Such gates are deployment policy layered on top of this generic NIP, not part of it.
 
@@ -250,7 +251,7 @@ Alice proposes a session to Bob in attested mode, designating Dave as timestampe
  ["p", "<bob_pubkey>", "wss://relay.example.com", "opponent"],
  ["p", "<dave_pubkey>", "wss://relay.example.com", "timestamper"],
  ["game", "chess"],
- ["rules", "3f6d1a0c9e4b2a7d5c8e1f0a9b3c7d2e4f6a8b0c1d3e5f7a9b2c4d6e8f0a1b3c", "https://blobs.example.com"],
+ ["e", "000004c1a6e2b9d3f7e0a2c4b6d8f1e3a5c7e9b0d2f4a6c8e0b2d4f6a8c0e2b4", "wss://relay.example.com", "rules"],
  ["variant", "<alice_pubkey>", "chess"],
  ["variant", "<bob_pubkey>", "chess"],
  ["seat", "first"],
@@ -279,7 +280,7 @@ Alice proposes a session against Bob in the `chess` game context. She fixes her 
  ["p", "<bob_pubkey>", "wss://relay.example.com", "opponent"],
  ["p", "<dave_pubkey>", "wss://relay.example.com", "timestamper"],
  ["game", "chess"],
- ["rules", "3f6d1a0c9e4b2a7d5c8e1f0a9b3c7d2e4f6a8b0c1d3e5f7a9b2c4d6e8f0a1b3c", "https://blobs.example.com"],
+ ["e", "000004c1a6e2b9d3f7e0a2c4b6d8f1e3a5c7e9b0d2f4a6c8e0b2d4f6a8c0e2b4", "wss://relay.example.com", "rules"],
  ["variant", "<alice_pubkey>", "chess"],
  ["time_control", "600"],
  ["accept_until", "1700003600"],
@@ -304,7 +305,7 @@ Bob challenges Alice in the `sanki` game context without fixing **any** variant:
  ["p", "<alice_pubkey>", "wss://relay.example.com", "opponent"],
  ["timing_relay", "wss://relay.example.com"],
  ["game", "sanki"],
- ["rules", "3f6d1a0c9e4b2a7d5c8e1f0a9b3c7d2e4f6a8b0c1d3e5f7a9b2c4d6e8f0a1b3c", "https://blobs.example.com"],
+ ["e", "000004c1a6e2b9d3f7e0a2c4b6d8f1e3a5c7e9b0d2f4a6c8e0b2d4f6a8c0e2b4", "wss://relay.example.com", "rules"],
  ["time_control", "300", "3"],
  ["accept_until", "1700003600"],
  ["nonce", "27193", "16"]
@@ -330,7 +331,7 @@ Alice proposes a `sanki` session to Bob in **self-timed mode**: no timestamper i
  ["p", "<bob_pubkey>", "wss://relay.example.com", "opponent"],
  ["timing_relay", "wss://relay.example.com"],
  ["game", "sanki"],
- ["rules", "3f6d1a0c9e4b2a7d5c8e1f0a9b3c7d2e4f6a8b0c1d3e5f7a9b2c4d6e8f0a1b3c", "https://blobs.example.com"],
+ ["e", "000004c1a6e2b9d3f7e0a2c4b6d8f1e3a5c7e9b0d2f4a6c8e0b2d4f6a8c0e2b4", "wss://relay.example.com", "rules"],
  ["variant", "<alice_pubkey>", "ogi"],
  ["variant", "<bob_pubkey>", "chess"],
  ["seat", "first"],
@@ -357,7 +358,7 @@ Alice proposes a Sanki session against Bob: the `game` is `sanki` (a multi-game 
  ["p", "<bob_pubkey>", "wss://relay.example.com", "opponent"],
  ["p", "<dave_pubkey>", "wss://relay.example.com", "timestamper"],
  ["game", "sanki"],
- ["rules", "3f6d1a0c9e4b2a7d5c8e1f0a9b3c7d2e4f6a8b0c1d3e5f7a9b2c4d6e8f0a1b3c", "https://blobs.example.com"],
+ ["e", "000004c1a6e2b9d3f7e0a2c4b6d8f1e3a5c7e9b0d2f4a6c8e0b2d4f6a8c0e2b4", "wss://relay.example.com", "rules"],
  ["variant", "<alice_pubkey>", "ogi"],
  ["variant", "<bob_pubkey>", "ogi"],
  ["time_control", "3600"],
@@ -388,7 +389,7 @@ Alice and Bob's self-timed `sanki` session (Game Session `<session_id>`, Alice `
  ["p", "<bob_pubkey>", "wss://relay.example.com", "opponent"],
  ["timing_relay", "wss://relay.example.com"],
  ["game", "sanki"],
- ["rules", "3f6d1a0c9e4b2a7d5c8e1f0a9b3c7d2e4f6a8b0c1d3e5f7a9b2c4d6e8f0a1b3c", "https://blobs.example.com"],
+ ["e", "000004c1a6e2b9d3f7e0a2c4b6d8f1e3a5c7e9b0d2f4a6c8e0b2d4f6a8c0e2b4", "wss://relay.example.com", "rules"],
  ["variant", "<alice_pubkey>", "ogi"],
  ["variant", "<bob_pubkey>", "chess"],
  ["seat", "second"],
@@ -412,7 +413,7 @@ Clients implementing `kind: 3420` SHOULD:
 2. Inspect the role marker (fourth element of each `p` tag) to identify whether the user is the `opponent` of a given challenge.
 3. Surface to the user the session's timing designation — the designated timestamper's identity (attested mode) or the designated timing relay URLs (self-timed mode) — since it provides authoritative timing for both clock accounting and race resolution. The user SHOULD assess whether they trust the designated parties before accepting.
 4. Validate received Direct Challenge events against the semantic constraints (§Semantic constraints) before presenting them to the user.
-5. Before offering to accept, retrieve the rule-system document named by `rules`, verify its digest, and check that the client implements the kernel it names; a challenge whose document the client cannot execute SHOULD be presented as unplayable, never accepted.
+5. Before offering to accept, retrieve the Rule System event named by `rules` and its module, verify both, and check that the client implements the ABI it names (kind `3417` §Retrieval and verification); a challenge whose rule system the client cannot execute SHOULD be presented as unplayable, never accepted.
 6. Filter out challenges whose `accept_until` has already elapsed.
 7. Allow users to dismiss unwanted challenges locally without publishing any event.
 8. Respect the user's NIP-51 mute list (kind `10000`): Direct Challenges signed by a pubkey listed in the user's mute list SHOULD be silently filtered out from display, unless the user explicitly opts in to view challenges from muted senders.
@@ -437,9 +438,9 @@ Clients MAY:
 
 - **Decline by silence**: This NIP does not define a "decline" event. A challenged player refuses by not publishing a Game Session before `accept_until`. Clients MAY mark unwanted challenges as locally dismissed for UX purposes without publishing any event.
 
-- **Trust model**: The suite designates no arbiter: the rules are the content-addressed document both players sign, and every verdict is recomputable from public events, so no party's honesty is presumed on the rules axis. What a player still trusts is the **timing authority** — a timestamper to attest honestly, or a timing relay to enforce its ingestion window and not to backdate or drop events — since timing is an *input* of the verdict, not a computation. The protocol cryptographically constrains specific adversarial behaviors but is explicit about its limits with respect to others. In brief: signatures bind WHAT a party may declare; the rule-system document binds what a verdict may say; WHETHER and WHEN the timing authority acts is reputational; NIP-26-delegated signatures from a timestamper are rejected by default; and NIP-05 identity verification mitigates vanity-pubkey impersonation. The full enumeration belongs to the consuming application's documentation (this suite's application layer maintains one); challengers SHOULD review it before designating a timing authority for stakes that would justify dispute.
+- **Trust model**: The suite designates no arbiter: the rules are the content-addressed module both players commit to, and every verdict is recomputable from public events, so no party's honesty is presumed on the rules axis. What a player still trusts is the **timing authority** — a timestamper to attest honestly, or a timing relay to enforce its ingestion window and not to backdate or drop events — since timing is an *input* of the verdict, not a computation. The protocol cryptographically constrains specific adversarial behaviors but is explicit about its limits with respect to others. In brief: signatures bind WHAT a party may declare; the rule system's module binds what a verdict may say; WHETHER and WHEN the timing authority acts is reputational; NIP-26-delegated signatures from a timestamper are rejected by default; and NIP-05 identity verification mitigates vanity-pubkey impersonation. The full enumeration belongs to the consuming application's documentation (this suite's application layer maintains one); challengers SHOULD review it before designating a timing authority for stakes that would justify dispute.
 
-- **Rule-system availability**: A challenge names its rule system by digest; if the document is not retrievable, the session cannot be played or verified. Clients SHOULD retrieve and cache the document before founding (§Client guidelines), and deployments SHOULD keep every document they ever named retrievable for as long as any session, rating pool or composition refers to it.
+- **Rule-system availability**: A challenge names its rule system by event id, and that event names a module by digest; if either is not retrievable, the session cannot be played or verified. Clients SHOULD retrieve and cache both before founding (§Client guidelines; kind `3417` §Retrieval and verification), and deployments SHOULD keep every rule system and module they ever named retrievable for as long as any session, rating pool or composition refers to it.
 
 - **Rematch proof**: A rematch challenge is valid only against a concluded session, which it proves by reference to a conforming Conclusion; a verifier checks that proof against the Conclusion's own `game_session` reference, never against the challenger's word. A challenge against a session that has not concluded is non-conforming (constraint 11) and MUST be ignored.
 
@@ -475,3 +476,4 @@ Clients MAY:
 - [Event Timestamp Attestation](https://github.com/sashite/nostr/blob/main/nips/event-timestamp-attestation.md) — the primitive on which the suite's timing is built
 - [Canonical Timing](https://github.com/sashite/nostr/blob/main/nips/canonical-timing.md) — timing modes, mode selection, canonical timing, meta-resolution
 - [Self-Timed Timing Relay](https://github.com/sashite/nostr/blob/main/nips/self-timed-timing-relay.md) — the relay profile behind the `timing_relay` designation
+- [Rule System](https://github.com/sashite/nostr/blob/main/nips/3417-rule-system.md) — the `rules` reference: the signed event naming the executable module a session is played under

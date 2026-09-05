@@ -22,7 +22,7 @@ The lifecycle of a session has a transition between "proposed" (a challenge or a
 
 3. **t₀.** The Game Session defines the session-start moment used for time-control accounting: its optional `start_at` tag when present, otherwise its canonical timing (§Canonical session start). Before t₀, no Ply is valid; at t₀, the clock of the player seated `first` starts running.
 
-The suite designates **no arbiter**. What the Game Session states is not a third party's ratification but a player's commitment, and its correctness is not taken on trust: every term it carries is either mirrored from a founding event (and checked against it) or prescribed by the rule-system document named by `rules` (and checked against that). A Game Session that fails those checks founds nothing.
+The suite designates **no arbiter**. What the Game Session states is not a third party's ratification but a player's commitment, and its correctness is not taken on trust: every term it carries is either mirrored from a founding event (and checked against it) or prescribed by the rule system named by `rules` (and checked against it). A Game Session that fails those checks founds nothing.
 
 ## Specification
 
@@ -47,14 +47,16 @@ A Game Session signed by any other pubkey is invalid and MUST be ignored by veri
 
 | Tag | Cardinality | Value | Description |
 |-----|-------------|-------|-------------|
-| `e` | exactly one | event id, optional relay hint, marker | reference to the session's founding event |
+| `e` `direct_challenge` / `pairing` | exactly one | event id, optional relay hint, marker | reference to the session's founding event |
 
-The Game Session MUST reference, via exactly one `e` tag, the **founding event** the session is founded on. The marker (fourth element) names the founding event type:
+The Game Session MUST reference, via exactly one `e` tag carrying a founding marker, the **founding event** the session is founded on. The marker (fourth element) names the founding event type:
 
 - `["e", "<challenge_event_id>", "<relay_hint>", "direct_challenge"]` — the Direct Challenge (kind `3420`) the signer accepts: a fresh challenge, or a rematch challenge (kind `3420` §Rematch challenge).
 - `["e", "<pairing_event_id>", "<relay_hint>", "pairing"]` — the canonical Pairing (kind `3419`) that matched the two players.
 
-The founding event carries the session's **timing designation** (a `timestamper`-marked `p` tag in attested mode, or `timing_relay` tags in self-timed mode — [Canonical Timing](https://github.com/sashite/nostr/blob/main/nips/canonical-timing.md) §Timing modes and mode selection), the `rules` term, and establishes the two players, so the Game Session's signing-party and player rules apply uniformly regardless of path; seat and variant sourcing differ by path (see §Seats and §Variants). The relay hint (third element) is OPTIONAL but SHOULD be present.
+The Game Session's only other `e` tag is the `rules` reference (§Rules).
+
+The founding event carries the session's **timing designation** (a `timestamper`-marked `p` tag in attested mode, or `timing_relay` tags in self-timed mode — [Canonical Timing](https://github.com/sashite/nostr/blob/main/nips/canonical-timing.md) §Timing modes and mode selection), the `rules` reference, and establishes the two players, so the Game Session's signing-party and player rules apply uniformly regardless of path; seat and variant sourcing differ by path (see §Seats and §Variants). The relay hint (third element) is OPTIONAL but SHOULD be present.
 
 #### Timing designation (mirrored)
 
@@ -115,17 +117,17 @@ The Game Session MUST carry exactly one `variant` tag per player. Each `variant`
 
 Each player's `variant` MUST equal that player's variant declared in the referenced founding event when it declares one. On the directed path, a variant the Direct Challenge left open — the challenged player's own, or the challenger's when the challenger delegated it by omission (kind `3420` §Match-terms tags) — is **supplied** here by the challenged player, and is authoritative from this event. On the matchmaking path the Pairing fixes both (kind `3419` §Match-terms tags).
 
-The requiredness is **unconditional** — a deliberately structural rule, so that conformance is countable without knowing anything about the game: a game family with a single variant simply repeats its one style's identifier (e.g., `["variant", "<pubkey>", "chess"]` in a plain chess session). The identifiers' *meaning* stays opaque to the protocol; the rule-system document named by `rules` interprets them (for `sanki`, each player's variant — `chess`, `ogi`, `xiongqi` — determines their setup and movement rules on the shared board).
+The requiredness is **unconditional** — a deliberately structural rule, so that conformance is countable without knowing anything about the game: a game family with a single variant simply repeats its one style's identifier (e.g., `["variant", "<pubkey>", "chess"]` in a plain chess session). The identifiers' *meaning* stays opaque to the protocol; the rule system named by `rules` interprets them (for `sanki`, each player's variant — `chess`, `ogi`, `xiongqi` — determines their setup and movement rules on the shared board).
 
 #### Rules
 
 | Tag | Cardinality | Value | Description |
 |-----|-------------|-------|-------------|
-| `rules` | exactly one | digest + optional retrieval hint | the rule-system document of the session, mirrored from the founding |
+| `e` `rules` | exactly one | event id, optional relay hint, marker `rules` | the rule system (kind `3417`) of the session, mirrored from the founding |
 
-The Game Session MUST carry exactly one `rules` tag, `["rules", "<digest>", "<hint>"]` (kind `3420` §Match-terms tags), whose digest MUST equal the `rules` digest declared in the referenced founding event. The hint MAY differ from the founding's (the signer MAY name a server of their own).
+The Game Session MUST carry exactly one `rules`-marked `e` tag, `["e", "<rule_system_event_id>", "<relay_hint>", "rules"]` (kind `3420` §Match-terms tags), naming the same Rule System event (kind `3417`) as the `rules` reference of the referenced founding event. The relay hint MAY differ from the founding's (the signer MAY name a relay of their own).
 
-Mirroring `rules` is what makes the Game Session **self-contained for verifiers** on this axis too: a consumer holding only the Game Session knows which rule-system document to apply to every Ply of the session, and to its Conclusion, without resolving the founding chain. It is also the signer's commitment to play under it: a client that cannot retrieve and execute the named document MUST NOT publish a Game Session for it (kind `3420` §Validation responsibility).
+Mirroring `rules` is what makes the Game Session **self-contained for verifiers** on this axis too: a consumer holding only the Game Session knows which rule system — which module — to run for every Ply of the session, and for its Conclusion, without resolving the founding chain. It is also the signer's commitment to play under it: a client that cannot retrieve, verify and execute the named rule system's module MUST NOT publish a Game Session for it (kind `3417` §Retrieval and verification; kind `3420` §Validation responsibility).
 
 #### Scheduled start (optional)
 
@@ -143,7 +145,7 @@ Because t₀ is shared by both players, a `start_at` shifts both clocks identica
 
 ### Content
 
-The `content` field MUST be a non-empty string representing the initial position of the session. The encoding format is application-specific and determined by the consuming application based on the session's `game` and `variant` tags; the position itself is the one the rule-system document named by `rules` **prescribes** for the session's `(game, variants)` — the signer has no discretion over it, and a Game Session whose content is not the prescribed position is non-conforming (constraint 7). The suite supports no randomized-setup variant: no party is designated to draw one, and a rule-system document MUST prescribe a deterministic initial position for every pairing it defines (kind `3420` §Match-terms tags). Common encoding formats include:
+The `content` field MUST be a non-empty string representing the initial position of the session. The encoding format is application-specific and determined by the consuming application based on the session's `game` and `variant` tags; the position itself is the one the rule system named by `rules` **prescribes** for the session's `(game, variants)` — the signer has no discretion over it, and a Game Session whose content is not the prescribed position is non-conforming (constraint 7). The suite supports no randomized-setup variant: no party is designated to draw one, and a rule system MUST prescribe a deterministic initial position for every pairing it defines (kind `3420` §Match-terms tags). Common encoding formats include:
 
 - **FEN** (Forsyth-Edwards Notation) for chess variants.
 - **SFEN** (Shogi Forsyth-Edwards Notation) for shogi variants.
@@ -160,25 +162,25 @@ The `content` field MUST consist of valid UTF-8, contain no C0/C1 control charac
 
 A conforming Game Session event MUST satisfy all of the following:
 
-1. The event contains exactly one `e` tag, marked `direct_challenge` or `pairing`, referencing a retrievable, signature-valid, **conforming founding event** (per that kind's own constraints — kind `3420` §Semantic constraints, including §Rematch challenge for a rematch challenge; kind `3419` §Consent constraints, the Pairing being canonical).
+1. The event contains exactly one `e` tag marked `direct_challenge` or `pairing` — and no `e` tag other than it and the `rules` reference (constraint 10) — referencing a retrievable, signature-valid, **conforming founding event** (per that kind's own constraints — kind `3420` §Semantic constraints, including §Rematch challenge for a rematch challenge; kind `3419` §Consent constraints, the Pairing being canonical).
 2. The event's `pubkey` (the signer) is a player established by that founding event, as §Signing party requires for its path: the `opponent` of a Direct Challenge; either `player` of a Pairing.
 3. The event contains exactly one `game` tag, with a valid identifier per §Game, whose value equals the `game` declared in the referenced founding event.
 4. The event contains **exactly two** `p` tags carrying the marker `player`, with distinct pubkeys, equal as a set to the two players established by the founding event, and including the signer.
 5. The event contains exactly one `seat` tag per player. Each `seat` tag's second element is a player pubkey (per constraint 4); the seat-names are `first` and `second`, one each (§Seats). On the directed path the assignment is consistent with the Direct Challenge's `seat` tag when present (the challenger holds the declared value); when absent, any assignment satisfying the one-each rule conforms. On the matchmaking path the assignment equals the Pairing's `seat` tags.
 6. The event contains **exactly two** `variant` tags, one per player pubkey (per constraint 4). Each `variant`'s third element equals that player's variant declared in the referenced founding event when it declares one (§Variants); a variant the Direct Challenge left open is any valid identifier.
-7. The `content` field is a non-empty string per §Content, with length at most 4096 bytes, and — for a consumer able to interpret it — encodes the initial position the rule-system document named by `rules` prescribes for the session's `(game, variants)`.
+7. The `content` field is a non-empty string per §Content, with length at most 4096 bytes, and — for a consumer able to interpret it — encodes the initial position the rule system named by `rules` prescribes for the session's `(game, variants)` (its module reports it — kind `3417`).
 8. If a `start_at` tag is present, it is a single unix-seconds value `≥` the event's `created_at`; t₀ is then the later of it and the canonical timing (§Canonical session start).
 9. The event's timing designation mirrors the founding's verbatim: the same `timestamper`-marked `p` tag (attested mode) or the same `timing_relay` set (self-timed mode), and exactly one of the two forms. The event's canonical timing is at or before the founding event's deadline: the Direct Challenge's `accept_until` on the directed path, the Pairing's `found_until` on the matchmaking path (kind `3419` §Lifecycle tags); a Game Session whose canonical timing exceeds it is non-conforming.
-10. Exactly one `rules` tag is present, whose digest (second element) matches `^[0-9a-f]{64}$` and equals the `rules` digest of the referenced founding event (§Rules).
+10. Exactly one `rules`-marked `e` tag is present, whose second element is a 64-character lowercase hex event id equal to the second element of the referenced founding event's `rules`-marked `e` tag (§Rules; the relay hint MAY differ); it references a conforming Rule System event (kind `3417`) whose `game` equals this event's.
 
-Constraints 1–6, 9 and 10 require cross-event validation against the referenced founding event (directed: the Direct Challenge, and for a rematch challenge the concluded Game Session and Conclusion it references; matchmade: the Pairing, kind `3419`, and the two Open Challenges it references). Constraint 7 requires the rule-system document; a consumer that does not hold it checks the field's form only and treats the session as **unverified** rather than conforming. Constraint 8 is checkable from the event alone. The Game Session's `created_at` is informational and is not subject to any cross-event semantic constraint beyond constraint 8; ordering is enforced structurally by the cross-event reference chain (the Game Session references the founding event by event ID, which proves it was signed after the founding event existed).
+Constraints 1–6, 9 and 10 require cross-event validation against the referenced founding event — and, for constraint 10, against the referenced Rule System event (kind `3417`) — (directed: the Direct Challenge, and for a rematch challenge the concluded Game Session and Conclusion it references; matchmade: the Pairing, kind `3419`, and the two Open Challenges it references). Constraint 7 requires the rule system's module; a consumer that cannot run it checks the field's form only and treats the session as **unverified** rather than conforming. Constraint 8 is checkable from the event alone. The Game Session's `created_at` is informational and is not subject to any cross-event semantic constraint beyond constraint 8; ordering is enforced structurally by the cross-event reference chain (the Game Session references the founding event by event ID, which proves it was signed after the founding event existed).
 
 ### Idempotence and race resolution
 
 A given session has exactly one canonical Game Session. The **slot** a Game Session occupies is:
 
-- on the directed path, the referenced Direct Challenge — except for a **rematch challenge**, whose slot is `(rematch, concluded session)`: one concluded session founds at most one rematch, however many rematch challenges its two players publish of it (kind `3420` §Rematch challenge), so Game Sessions founded on *different* rematch challenges of the same concluded session compete for the same slot;
-- on the matchmaking path, the referenced Pairing.
+- on the directed path, the referenced Direct Challenge (the founding-marked reference, not the `rules` one) — except for a **rematch challenge**, whose slot is `(rematch, concluded session)`: one concluded session founds at most one rematch, however many rematch challenges its two players publish of it (kind `3420` §Rematch challenge), so Game Sessions founded on *different* rematch challenges of the same concluded session compete for the same slot;
+- on the matchmaking path, the referenced Pairing (again the founding-marked reference).
 
 If several Game Session events exist for the same slot — a player publishing twice, both players of a Pairing founding it, both players' rematch challenges being accepted — the canonical event is determined per [Canonical Timing](https://github.com/sashite/nostr/blob/main/nips/canonical-timing.md) §Meta-resolution: the candidate with the smallest canonical timing, with the smallest event ID as tiebreaker.
 
@@ -231,7 +233,7 @@ Alice challenged Bob (kind `3420`, Example 1 there: `game="chess"`, both `varian
   ["e", "<challenge_event_id>", "wss://relay.example.com", "direct_challenge"],
   ["p", "<dave_pubkey>", "wss://relay.example.com", "timestamper"],
   ["game", "chess"],
-  ["rules", "3f6d1a0c9e4b2a7d5c8e1f0a9b3c7d2e4f6a8b0c1d3e5f7a9b2c4d6e8f0a1b3c", "https://blobs.example.com"],
+  ["e", "000004c1a6e2b9d3f7e0a2c4b6d8f1e3a5c7e9b0d2f4a6c8e0b2d4f6a8c0e2b4", "wss://relay.example.com", "rules"],
   ["p", "<alice_pubkey>", "wss://relay.example.com", "player"],
   ["p", "<bob_pubkey>", "wss://relay.example.com", "player"],
   ["seat", "<alice_pubkey>", "first"],
@@ -260,7 +262,7 @@ Bob challenged Alice in the `sanki` context, self-timed, fixing neither variant 
   ["e", "<challenge_event_id>", "wss://relay.example.com", "direct_challenge"],
   ["timing_relay", "wss://relay.example.com"],
   ["game", "sanki"],
-  ["rules", "3f6d1a0c9e4b2a7d5c8e1f0a9b3c7d2e4f6a8b0c1d3e5f7a9b2c4d6e8f0a1b3c", "https://blobs.example.com"],
+  ["e", "000004c1a6e2b9d3f7e0a2c4b6d8f1e3a5c7e9b0d2f4a6c8e0b2d4f6a8c0e2b4", "wss://relay.example.com", "rules"],
   ["p", "<alice_pubkey>", "wss://relay.example.com", "player"],
   ["p", "<bob_pubkey>", "wss://relay.example.com", "player"],
   ["seat", "<bob_pubkey>", "first"],
@@ -274,7 +276,7 @@ Bob challenged Alice in the `sanki` context, self-timed, fixing neither variant 
 }
 ```
 
-The `content` carries a FEEN representation of the multi-variant initial position. FEEN's three-field structure (piece-placement, hands, style-turn) accommodates Sanki's defining property: two players using different variants on a shared board (the exact profile is the rule system's supporting document, *Position Encoding — Sanki*). A verifier holding the rule-system document checks that this is indeed the prescribed position for these variants and seats.
+The `content` carries a FEEN representation of the multi-variant initial position. FEEN's three-field structure (piece-placement, hands, style-turn) accommodates Sanki's defining property: two players using different variants on a shared board (the exact profile is the rule system's supporting document, *Position Encoding — Sanki*). A verifier running the rule system's module checks that this is indeed the prescribed position for these variants and seats.
 
 ### Example 3 — Matchmade session (Pairing founding)
 
@@ -289,7 +291,7 @@ The session was founded through the matchmaking pool: the canonical Pairing (kin
   ["e", "<pairing_event_id>", "wss://relay.example.com", "pairing"],
   ["timing_relay", "wss://relay.example.com"],
   ["game", "sanki"],
-  ["rules", "3f6d1a0c9e4b2a7d5c8e1f0a9b3c7d2e4f6a8b0c1d3e5f7a9b2c4d6e8f0a1b3c", "https://blobs.example.com"],
+  ["e", "000004c1a6e2b9d3f7e0a2c4b6d8f1e3a5c7e9b0d2f4a6c8e0b2d4f6a8c0e2b4", "wss://relay.example.com", "rules"],
   ["p", "<alice_pubkey>", "wss://relay.example.com", "player"],
   ["p", "<bob_pubkey>", "wss://relay.example.com", "player"],
   ["seat", "<alice_pubkey>", "second"],
@@ -318,7 +320,7 @@ Alice proposed the rematch of a concluded session (kind `3420`, Example 6 there:
   ["e", "<rematch_challenge_id>", "wss://relay.example.com", "direct_challenge"],
   ["timing_relay", "wss://relay.example.com"],
   ["game", "sanki"],
-  ["rules", "3f6d1a0c9e4b2a7d5c8e1f0a9b3c7d2e4f6a8b0c1d3e5f7a9b2c4d6e8f0a1b3c", "https://blobs.example.com"],
+  ["e", "000004c1a6e2b9d3f7e0a2c4b6d8f1e3a5c7e9b0d2f4a6c8e0b2d4f6a8c0e2b4", "wss://relay.example.com", "rules"],
   ["p", "<alice_pubkey>", "wss://relay.example.com", "player"],
   ["p", "<bob_pubkey>", "wss://relay.example.com", "player"],
   ["seat", "<bob_pubkey>", "first"],
@@ -338,12 +340,12 @@ Nothing here is Bob's choice: the rematch challenge fixed the seats and both var
 
 Clients implementing `kind: 3422` SHOULD:
 
-1. **For the accepting player's client (directed path)**: before publishing, retrieve and verify the rule-system document, compute the prescribed initial position, mirror every term the challenge fixed, and supply — with the user's input or a deterministic default — every term it left open. Consider carrying a `start_at` a short interval ahead when the challenge is old, so that the challenger's client has time to notice the acceptance before the clock of the player seated `first` starts running.
+1. **For the accepting player's client (directed path)**: before publishing, retrieve and verify the rule system (its event and its module, kind `3417` §Retrieval and verification), obtain from it the prescribed initial position, mirror every term the challenge fixed, and supply — with the user's input or a deterministic default — every term it left open. Consider carrying a `start_at` a short interval ahead when the challenge is old, so that the challenger's client has time to notice the acceptance before the clock of the player seated `first` starts running.
 2. **For the founding player's client (matchmaking path)**: publish the Game Session as soon as the canonical Pairing is observed; the content is fully determined, so no user input is needed. Do not publish if a canonical Game Session for the Pairing is already observed.
 3. **For players' clients**: do NOT allow the user to submit a Ply (kind `3423`) until t₀ is established (see §Canonical session start). This requires a conforming Game Session with canonical timing — in attested mode, the Session Start Attestation from the designated timestamper; in self-timed mode, acceptance by a designated timing relay. Display distinct indicators for the two pre-playable states:
  - *Awaiting acceptance / founding* (a challenge or a canonical Pairing exists, no Game Session yet).
  - *Awaiting authoritative timing* (Game Session received but not yet canonically timed — in attested mode, no Session Start Attestation yet): "founded; waiting for authoritative timing".
-4. **For all clients**: validate a received Game Session against the semantic constraints — including, when the rule-system document is held, the prescribed initial position — before treating the session as founded; parse the content per the variant's encoding conventions to display the initial position. Recognition of the encoding is by the declared `game` and `variant`; common encodings include FEN, SFEN, and FEEN.
+4. **For all clients**: validate a received Game Session against the semantic constraints — including, when the rule system's module is held, the prescribed initial position — before treating the session as founded; parse the content per the variant's encoding conventions to display the initial position. Recognition of the encoding is by the declared `game` and `variant`; common encodings include FEN, SFEN, and FEEN.
 5. **For rating verifiers and observers**: a session without a conforming Game Session has no effect on ratings (no Ply is valid, no contributing Conclusion can be produced).
 
 ### Handling an unaccepted challenge or an unfounded Pairing
@@ -366,13 +368,13 @@ In **self-timed mode** t₀ is established as soon as one of the **designated** 
 
 - **Acceptance is commitment**: on the directed path the Game Session is the challenged player's signed acceptance of every term of the challenge — those the challenge fixed and those the acceptor supplied — and of the rule system. There is no later ratification step; a player who publishes it is bound from t₀.
 
-- **No discretion in the founding**: every term of a Game Session is either mirrored (and checked against the founding event) or prescribed by the rule-system document (and checked against it); the only choices the protocol leaves to the signer are the ones the Direct Challenge explicitly delegated (an open variant, an open seat). A Game Session that departs from this is non-conforming and founds nothing — the signer cannot improve their position by publishing one, only fail to accept.
+- **No discretion in the founding**: every term of a Game Session is either mirrored (and checked against the founding event) or prescribed by the rule system (and checked against it); the only choices the protocol leaves to the signer are the ones the Direct Challenge explicitly delegated (an open variant, an open seat). A Game Session that departs from this is non-conforming and founds nothing — the signer cannot improve their position by publishing one, only fail to accept.
 
-- **Content trust**: the `content` field is checked, not trusted: a consumer holding the rule-system document verifies it is the prescribed initial position. A consumer without the document can only check its form and MUST treat the session as unverified rather than founded (constraint 7).
+- **Content trust**: the `content` field is checked, not trusted: a consumer holding the rule system's module verifies it is the prescribed initial position. A consumer without the module can only check its form and MUST treat the session as unverified rather than founded (constraint 7).
 
 - **Time accounting**: the Game Session's canonical timing defines t₀. On the directed path the acceptor chooses *when* to accept, and therefore when the clock of the player seated `first` starts; when the acceptor holds `second`, the challenger's clock starts at an instant the challenger did not pick. This is symmetric with the challenger having chosen the `accept_until` window, and `start_at` lets the acceptor give notice (§Scheduled start). On the matchmaking path either player may found as soon as the Pairing is canonical, so neither controls t₀ unilaterally.
 
-- **Trust model**: no party's honesty is presumed on the rules axis — the Game Session's correctness is verifiable by anyone holding the document. What remains trusted is the timing authority, whose designation the Game Session mirrors. The fuller analysis belongs to the consuming application's documentation (this suite's application layer maintains one).
+- **Trust model**: no party's honesty is presumed on the rules axis — the Game Session's correctness is verifiable by anyone holding the rule system's module. What remains trusted is the timing authority, whose designation the Game Session mirrors. The fuller analysis belongs to the consuming application's documentation (this suite's application layer maintains one).
 
 - **Delegated signatures (NIP-26)**: a Game Session MUST be signed directly by the player's key; NIP-26-delegated signatures are NOT accepted. Remote signing (NIP-46) is not delegation and is fine (see kind `3420` §Security considerations).
 
@@ -388,3 +390,4 @@ In **self-timed mode** t₀ is established as soon as one of the **designated** 
 - [Canonical Timing](https://github.com/sashite/nostr/blob/main/nips/canonical-timing.md) — timing modes, mode selection, canonical timing, the pending state, meta-resolution, t₀
 - [FEN — Forsyth-Edwards Notation](https://en.wikipedia.org/wiki/Forsyth%E2%80%93Edwards_Notation) — common encoding for chess variants
 - [FEEN v1.0.0](https://sashite.dev/specs/feen/1.0.0/) — Field Expression Encoding Notation, used by Sashité
+- [Rule System](https://github.com/sashite/nostr/blob/main/nips/3417-rule-system.md) — the `rules` reference: the signed event naming the executable module a session is played under

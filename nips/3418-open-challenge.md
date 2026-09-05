@@ -20,7 +20,7 @@ Initiating a session via Direct Challenge (kind `3420`) requires the challenger 
 
 The pool is **symmetric**: both players publish an Open Challenge, and the matchmaker pairs them. Neither is "the inviter." The signer pre-authorizes the third parties (matchmaker, and optionally a timestamper) and the session terms, so the matchmaker can consummate the pairing **without a separate acceptance signature** from either player — while remaining structurally unable to bind a player to terms they did not authorize. This bounds the matchmaker's power: it chooses *who* to pair, *when*, and which concrete values to select *within each Open Challenge's authorization*, but it cannot impose an unauthorized timestamper, opponent, variant, time control, or rule system. See kind `3419` §Consent constraints and §Security considerations below.
 
-This NIP carries only the structural and lifecycle aspects of pool entry. Game-specific semantics — what a variant identifier means, how time accounting elapses — are determined by the rule-system document the challenge names (the `rules` term); the suite designates no arbiter, every rule question being a function of the session's public events and of that document (kind `3420` §Motivation).
+This NIP carries only the structural and lifecycle aspects of pool entry. Game-specific semantics — what a variant identifier means, how time accounting elapses — are determined by the rule system the challenge names (the `rules` reference — a Rule System event, kind `3417`); the suite designates no arbiter, every rule question being a function of the session's public events and of that rule system's module (kind `3420` §Motivation).
 
 ### Role-based ownership
 
@@ -78,7 +78,7 @@ The signer (the player entering the pool) is identified by the event's `pubkey`,
 | `variant` | zero to two | role-selector + variant identifier | per-role variant preference |
 | `time_control` | one or more | duration + optional increment + optional plies | the session's time-control configuration |
 | `filter` | zero or one | mode + optional max_delta | eligibility filter for the sought opponent |
-| `rules` | exactly one | digest + optional retrieval hint | the rule-system document the sought session is played under |
+| `e` `rules` | exactly one | event id, optional relay hint, marker `rules` | the rule system (kind `3417`) the sought session is played under |
 
 The `game` identifier MUST match `^[a-z][a-z0-9]{0,31}$`, structured `["game", "<game_id>"]`.
 
@@ -96,11 +96,11 @@ At most one `variant` tag per role (so at most one `self` and at most one `oppon
 | absent | present | "I play whatever; I want to face an `<opponent>` player" |
 | present | present | both variants fixed (same-variant if equal, multi-variant if different) |
 
-An unspecified role delegates that variant choice to the matchmaker, bounded only by the variants the rule-system document named by `rules` defines (a set this NIP does not know — see §Validation responsibility). A specified role binds the corresponding variant in any conforming Pairing (kind `3419` §Consent constraints).
+An unspecified role delegates that variant choice to the matchmaker, bounded only by the variants the rule system named by `rules` defines (a set this NIP does not know — see §Validation responsibility). A specified role binds the corresponding variant in any conforming Pairing (kind `3419` §Consent constraints).
 
 The **time_control** tag follows the format and multi-period semantics of the Direct Challenge (kind `3420` §Match-terms tags): `["time_control", "<duration>", "<increment>", "<plies>"]`, with trailing optional fields omittable and multiple tags expressing sequential periods of one time-control configuration. This NIP carries a single time-control configuration; a player who wishes to enter pools at several different time controls publishes several Open Challenges. Two Open Challenges are pairable only if their time-control configurations are **identical** (kind `3419` §Consent constraints).
 
-The **rules** tag follows the format and semantics of the Direct Challenge (kind `3420` §Match-terms tags): `["rules", "<digest>", "<hint>"]`, the SHA-256 digest of the rule-system document the signer commits to, with an optional retrieval hint. It is a **matching term**: the matchmaker MAY pair two Open Challenges only if their `rules` digests are identical (kind `3419` §Consent constraints) — two players who did not commit to the same rules are not seeking the same game, whatever their `game` and `variant` say.
+The **rules** reference follows the format and semantics of the Direct Challenge (kind `3420` §Match-terms tags): `["e", "<rule_system_event_id>", "<relay_hint>", "rules"]`, the id of the Rule System event (kind `3417`) the signer commits to, with an optional relay hint. It is a **matching term**: the matchmaker MAY pair two Open Challenges only if their `rules` references name the same event (kind `3419` §Consent constraints) — two players who did not commit to the same rules are not seeking the same game, whatever their `game` and `variant` say.
 
 The optional **filter** tag declares which opponents the signer will accept, reusing the mode vocabulary of the Challenge Policy (kind `30420`):
 
@@ -141,15 +141,15 @@ A conforming Open Challenge event MUST satisfy all of the following:
 6. Exactly one `accept_until` tag is present, with a value strictly greater than `created_at`.
 7. Exactly one `nonce` tag is present, carries its committed difficulty as its third element, and the event id satisfies NIP-13 against that committed difficulty — never against a relay's advertised minimum (an ingestion policy, not conformance).
 8. The `content` field is the empty string (`""`).
-9. Exactly one `rules` tag is present, whose second element matches `^[0-9a-f]{64}$` (kind `3420` §Match-terms tags).
+9. Exactly one `rules`-marked `e` tag is present, whose second element is a 64-character lowercase hex event id (kind `3420` §Match-terms tags); on cross-event validation it references a conforming Rule System event (kind `3417`) whose `game` equals this event's.
 
-Constraints 1–9 are all checkable from the event alone.
+Constraints 1–8 and the structural part of 9 are checkable from the event alone; the resolution of the `rules` reference (constraint 9) is checked against the referenced Rule System event.
 
 ### Validation responsibility
 
-Validation of an Open Challenge against the semantic constraints (§Semantic constraints) is the responsibility of the **client**, the **relay**, and the **matchmaker**. A relay additionally enforces its advertised NIP-13 minimum difficulty at ingestion — a relay policy, distinct from conformance.
+Validation of an Open Challenge against the semantic constraints (§Semantic constraints) is the responsibility of the **client**, the **relay**, and the **matchmaker** — a relay checking the structural part of constraint 9 only, the resolution of the `rules` reference being the client's and the matchmaker's. A relay additionally enforces its advertised NIP-13 minimum difficulty at ingestion — a relay policy, distinct from conformance.
 
-Whether a declared `variant` (for either role) is one the rule-system document actually defines for the `game` is NOT validated by this NIP — the protocol does not know any game's variant vocabulary (rule-system agnosticism). A player's client MUST NOT enter a pool under a rule-system document it cannot retrieve and execute (kind `3420` §Validation responsibility): on this path there is no later acceptance step at which to decline, the Pairing binding both players to found the session.
+Whether a declared `variant` (for either role) is one the rule system actually defines for the `game` is NOT validated by this NIP — the protocol does not know any game's variant vocabulary (rule-system agnosticism). A player's client MUST NOT enter a pool under a rule system it cannot retrieve, verify and execute (kind `3417` §Retrieval and verification; kind `3420` §Validation responsibility): on this path there is no later acceptance step at which to decline, the Pairing binding both players to found the session.
 
 Separately, a **deployment MAY gate the *eligibility* to set certain optional terms** behind its own policy (independent of format validity, which stays as above). Such gates are deployment policy layered on top of this generic NIP, not part of it.
 
@@ -170,7 +170,7 @@ Alice enters the `sanki` ōgi pool at 5+3, against anyone, designating one platf
  ["p", "<operator_pubkey>", "wss://relay.example.com", "matchmaker"],
  ["timing_relay", "wss://relay.example.com"],
  ["game", "sanki"],
- ["rules", "3f6d1a0c9e4b2a7d5c8e1f0a9b3c7d2e4f6a8b0c1d3e5f7a9b2c4d6e8f0a1b3c", "https://blobs.example.com"],
+ ["e", "000004c1a6e2b9d3f7e0a2c4b6d8f1e3a5c7e9b0d2f4a6c8e0b2d4f6a8c0e2b4", "wss://relay.example.com", "rules"],
  ["variant", "self", "ogi"],
  ["variant", "opponent", "ogi"],
  ["time_control", "300", "3"],
@@ -198,7 +198,7 @@ Bob plays ōgi but does not care what his opponent plays, and only wants opponen
  ["p", "<matchmaker_pubkey>", "wss://relay.example.com", "matchmaker"],
  ["timing_relay", "wss://relay.example.com"],
  ["game", "sanki"],
- ["rules", "3f6d1a0c9e4b2a7d5c8e1f0a9b3c7d2e4f6a8b0c1d3e5f7a9b2c4d6e8f0a1b3c", "https://blobs.example.com"],
+ ["e", "000004c1a6e2b9d3f7e0a2c4b6d8f1e3a5c7e9b0d2f4a6c8e0b2d4f6a8c0e2b4", "wss://relay.example.com", "rules"],
  ["variant", "self", "ogi"],
  ["time_control", "300", "3"],
  ["filter", "rating", "200", "<rating_authority_pubkey>", "3426", "pergame"],
@@ -226,7 +226,7 @@ Carol will play anything against anyone at 3+2:
  ["p", "<matchmaker_pubkey>", "wss://relay.example.com", "matchmaker"],
  ["timing_relay", "wss://relay.example.com"],
  ["game", "sanki"],
- ["rules", "3f6d1a0c9e4b2a7d5c8e1f0a9b3c7d2e4f6a8b0c1d3e5f7a9b2c4d6e8f0a1b3c", "https://blobs.example.com"],
+ ["e", "000004c1a6e2b9d3f7e0a2c4b6d8f1e3a5c7e9b0d2f4a6c8e0b2d4f6a8c0e2b4", "wss://relay.example.com", "rules"],
  ["time_control", "180", "2"],
  ["accept_until", "1700000120"],
  ["nonce", "84217", "16"]
@@ -237,7 +237,7 @@ Carol will play anything against anyone at 3+2:
 }
 ```
 
-No `variant` tag: the matchmaker chooses both players' variants (within what the opponent's Open Challenge allows and what the rule-system document defines).
+No `variant` tag: the matchmaker chooses both players' variants (within what the opponent's Open Challenge allows and what the rule system defines).
 
 ## Client guidelines
 
@@ -252,7 +252,7 @@ Clients implementing `kind: 3418` SHOULD:
 Matchmaker implementations SHOULD:
 
 1. Subscribe to kind `3418` with a `#p` filter on the matchmaker's pubkey to build the pool of Open Challenges that authorize it.
-2. Pair only Open Challenges that are mutually compatible (same `game`, identical `time_control`, satisfiable variant roles, mutually satisfied filters, neither expired) and publish a conforming Pairing (kind `3419`).
+2. Pair only Open Challenges that are mutually compatible (same `game`, the same `rules` reference — each resolved to a conforming Rule System event of that `game` (kind `3419` §Consent constraints) — identical `time_control`, satisfiable variant roles, mutually satisfied filters, neither expired) and publish a conforming Pairing (kind `3419`).
 3. Avoid pairing the same Open Challenge into more than one session; if a race nonetheless occurs, the greedy rule of kind `3419` §Race resolution — anchored on [Canonical Timing](https://github.com/sashite/nostr/blob/main/nips/canonical-timing.md) — deterministically resolves it.
 
 ## Security considerations
@@ -277,3 +277,4 @@ Matchmaker implementations SHOULD:
 - [Event Timestamp Attestation](https://github.com/sashite/nostr/blob/main/nips/event-timestamp-attestation.md) — primitive for the Pairing's authoritative timing (attested mode)
 - [Self-Timed Timing Relay](https://github.com/sashite/nostr/blob/main/nips/self-timed-timing-relay.md) — the relay profile behind the `timing_relay` designation
 - [Canonical Timing](https://github.com/sashite/nostr/blob/main/nips/canonical-timing.md) — timing modes, mode selection, canonical timing, meta-resolution
+- [Rule System](https://github.com/sashite/nostr/blob/main/nips/3417-rule-system.md) — the `rules` reference: the signed event naming the executable module a session is played under
