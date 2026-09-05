@@ -446,8 +446,8 @@
     },
     {
       "repo": "sashite-nostr-rater-bot.rs",
-      "file": "src/main.rs",
-      "must_contain": "const KIND_TIMESTAMP: u16 = {attestation_kind};"
+      "file": "src/session.rs",
+      "must_contain": "pub const KIND_ATTESTATION: u16 = {attestation_kind};"
     },
     {
       "repo": "nostchmaker.rs",
