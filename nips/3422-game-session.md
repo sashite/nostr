@@ -65,7 +65,7 @@ The founding event carries the session's **timing designation** (a `timestamper`
 | `p` `timestamper` | zero or one | pubkey, optional relay hint, marker `timestamper` | in **attested mode**, the designated timestamper, mirrored from the founding |
 | `timing_relay` | zero or one | relay URL (`wss://…`) | in **self-timed mode**, the designated timing relay, mirrored from the founding verbatim |
 
-The Game Session repeats the founding's timing designation — exactly one of the two forms — so that it is **self-contained for verifiers**: a consumer holding only the Game Session knows the session's timing mode and which parties (timestamper, or relays) establish canonical timing for every event of the session, without first resolving the founding chain.
+The Game Session repeats the founding's timing designation — exactly one of the two forms — so that it is **self-contained for verifiers**: a consumer holding only the Game Session knows the session's timing mode and which party (the timestamper, or the timing relay) establishes canonical timing for every event of the session, without first resolving the founding chain.
 
 #### Game
 

@@ -46,7 +46,7 @@ A conforming Open Challenge carries exactly one of the two designations — a ti
 
 A Pairing is authoritative only if its signer is the matchmaker designated here and its **timing designation matches the one made here** — the same timestamper in attested mode, the same `timing_relay` in self-timed mode — and the same holds for the other Open Challenge it pairs: two Open Challenges are pairable only if their timing designations are identical (kind `3419` §Consent constraints). The designated pubkeys MAY coincide (one operator cumulating roles); combined-role configurations concentrate trust and weaken structural defenses (§Security considerations).
 
-The Open Challenge itself (kind `3418`) is never timed: like the Direct Challenge (kind `3420`), it is a founding event that *designates* the session's timing parties (timestamper, or timing relays). The Pairing (kind `3419`) is the timed event of this founding path.
+The Open Challenge itself (kind `3418`) is never timed: like the Direct Challenge (kind `3420`), it is a founding event that *designates* the session's timing party (a timestamper, or a timing relay). The Pairing (kind `3419`) is the timed event of this founding path.
 
 ### Tags
 

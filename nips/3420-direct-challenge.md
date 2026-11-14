@@ -10,7 +10,7 @@ This NIP defines a Nostr event kind for publicly proposing a session in a turn-b
 
 ## Abstract
 
-Defines `kind: 3420`, a regular event by which a player publicly proposes a session to a specific opponent. The event identifies the challenged player, designates the timing authority (an optional timestamper, or one or more timing relays), and carries the game context (shared), the rule system (shared), an optional proposed variant for each player, a time-control configuration, an optional seat assignment, and an acceptance deadline.
+Defines `kind: 3420`, a regular event by which a player publicly proposes a session to a specific opponent. The event identifies the challenged player, designates the timing authority (an optional timestamper, or one timing relay), and carries the game context (shared), the rule system (shared), an optional proposed variant for each player, a time-control configuration, an optional seat assignment, and an acceptance deadline.
 
 The challenged player accepts by publishing the session's **Game Session** (kind `3422`) referencing the challenge: acceptance and founding are one act, and the session is playable from that event. A challenge that receives no Game Session before its deadline expires without effect.
 
@@ -65,7 +65,7 @@ The `p` tags MUST carry a role marker as the fourth element:
 
 - `["p", "<challenged_pubkey>", "<relay_hint>", "opponent"]` — the challenged player. Exactly one such tag is required.
 - `["p", "<timestamper_pubkey>", "<relay_hint>", "timestamper"]` — the designated timestamper. Present (exactly one) puts the session in attested mode.
-- `["timing_relay", "<wss://relay.example.com>"]` — a designated timing relay. One or more present puts the session in self-timed mode (the default). See §Timing designation.
+- `["timing_relay", "<wss://relay.example.com>"]` — the designated timing relay. Present puts the session in self-timed mode (the default). See §Timing designation.
 
 The `p` tags serve a dual purpose: semantic (identifying the participants) and structural (notification routing via standard Nostr `#p` filters). The dual purpose is intentional — repeating identifiable pubkeys in `p` tags enables compatibility with the standard Nostr discovery mechanism without requiring chained subscription logic on the client side.
 
